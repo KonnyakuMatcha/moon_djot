@@ -1,0 +1,22 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "KonnyakuMatcha/moon_djot/renderer"
+
+import {
+  "KonnyakuMatcha/moon_djot/ast",
+}
+
+// Values
+pub fn render_djot(@ast.Doc, options? : DjotRenderOptions) -> String
+
+// Errors
+
+// Types and methods
+pub(all) struct DjotRenderOptions {
+  wrap_width : Int32
+}
+pub fn DjotRenderOptions::default() -> Self
+pub fn DjotRenderOptions::new(wrap_width? : Int32) -> Self
+
+// Type aliases
+
+// Traits
