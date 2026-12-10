@@ -1,0 +1,244 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "KonnyakuMatcha/moon_djot/ast"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn cu_at(String, Int32) -> Int32
+
+pub fn inlines_to_plain_text(Array[Inline]) -> String
+
+pub fn is_unicode_space(Int32) -> Bool
+
+pub fn merge_auto_and_explicit(Attributes?, Attributes?) -> Attributes
+
+pub fn normalize_label(String) -> String
+
+pub fn slice_inclusive(String, Int32, Int32) -> String
+
+pub fn slice_range(String, Int32, Int32) -> String
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum Alignment {
+  DefaultAlign
+  Left
+  Right
+  Center
+}
+pub fn Alignment::as_string(Self) -> String
+pub fn Alignment::from_string(String) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Attributes {
+  entries : Array[(String, String)]
+}
+pub fn Attributes::add_class(Self, String) -> Unit
+pub fn Attributes::append_value(Self, String, String) -> Unit
+pub fn Attributes::clear(Self) -> Unit
+pub fn Attributes::clone(Self) -> Self
+pub fn Attributes::contains(Self, String) -> Bool
+pub fn Attributes::from_array(Array[(String, String)]) -> Self
+pub fn Attributes::get(Self, String) -> String?
+pub fn Attributes::is_empty(Self) -> Bool
+pub fn Attributes::length(Self) -> Int32
+pub fn Attributes::merge_from(Self, Self) -> Unit
+pub fn Attributes::new() -> Self
+pub fn Attributes::remove(Self, String) -> String?
+pub fn Attributes::set(Self, String, String) -> Unit
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Block {
+  Para(children~ : Array[Inline], meta~ : NodeMeta)
+  Heading(level~ : Int32, children~ : Array[Inline], meta~ : NodeMeta)
+  ThematicBreak(meta~ : NodeMeta)
+  Section(children~ : Array[Block], meta~ : NodeMeta)
+  Div(children~ : Array[Block], meta~ : NodeMeta)
+  BlockQuote(children~ : Array[Block], meta~ : NodeMeta)
+  CodeBlock(lang~ : String?, text~ : String, meta~ : NodeMeta)
+  RawBlock(format~ : String, text~ : String, meta~ : NodeMeta)
+  BulletList(style~ : String, tight~ : Bool, items~ : Array[ListItem], meta~ : NodeMeta)
+  OrderedList(style~ : String, tight~ : Bool, start~ : Int32?, items~ : Array[ListItem], meta~ : NodeMeta)
+  TaskList(tight~ : Bool, items~ : Array[TaskListItem], meta~ : NodeMeta)
+  DefinitionList(items~ : Array[DefinitionListItem], meta~ : NodeMeta)
+  Table(caption~ : Caption, rows~ : Array[Row], meta~ : NodeMeta)
+}
+pub fn Block::meta(Self) -> NodeMeta
+pub fn Block::tag(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Caption {
+  children : Array[Inline]
+  meta : NodeMeta
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Cell {
+  mut head : Bool
+  mut align : Alignment
+  children : Array[Inline]
+  meta : NodeMeta
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum CheckboxStatus {
+  Checked
+  Unchecked
+}
+pub fn CheckboxStatus::as_string(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Definition {
+  children : Array[Block]
+  meta : NodeMeta
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct DefinitionListItem {
+  term : Term
+  definition : Definition
+  meta : NodeMeta
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Doc {
+  children : Array[Block]
+  references : Map[String, Reference]
+  auto_references : Map[String, Reference]
+  footnotes : Map[String, Footnote]
+  meta : NodeMeta
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Event {
+  mut startpos : Int32
+  mut endpos : Int32
+  mut annot : String
+}
+pub fn Event::new(Int32, Int32, String) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Footnote {
+  label : String
+  children : Array[Block]
+  meta : NodeMeta
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Inline {
+  Str(text~ : String, meta~ : NodeMeta)
+  SoftBreak(meta~ : NodeMeta)
+  HardBreak(meta~ : NodeMeta)
+  NonBreakingSpace(meta~ : NodeMeta)
+  Symb(symbol~ : String, meta~ : NodeMeta)
+  Verbatim(text~ : String, meta~ : NodeMeta)
+  RawInline(format~ : String, text~ : String, meta~ : NodeMeta)
+  InlineMath(text~ : String, meta~ : NodeMeta)
+  DisplayMath(text~ : String, meta~ : NodeMeta)
+  Url(text~ : String, meta~ : NodeMeta)
+  Email(text~ : String, meta~ : NodeMeta)
+  FootnoteReference(text~ : String, meta~ : NodeMeta)
+  SmartPunctuation(punct_type~ : SmartPunctType, text~ : String, meta~ : NodeMeta)
+  Emph(children~ : Array[Inline], meta~ : NodeMeta)
+  Strong(children~ : Array[Inline], meta~ : NodeMeta)
+  Link(destination~ : String?, reference~ : String?, children~ : Array[Inline], meta~ : NodeMeta)
+  Image(destination~ : String?, reference~ : String?, children~ : Array[Inline], meta~ : NodeMeta)
+  Span(children~ : Array[Inline], meta~ : NodeMeta)
+  Mark(children~ : Array[Inline], meta~ : NodeMeta)
+  Superscript(children~ : Array[Inline], meta~ : NodeMeta)
+  Subscript(children~ : Array[Inline], meta~ : NodeMeta)
+  Insert(children~ : Array[Inline], meta~ : NodeMeta)
+  Delete(children~ : Array[Inline], meta~ : NodeMeta)
+  DoubleQuoted(children~ : Array[Inline], meta~ : NodeMeta)
+  SingleQuoted(children~ : Array[Inline], meta~ : NodeMeta)
+}
+pub fn Inline::meta(Self) -> NodeMeta
+pub fn Inline::tag(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ListItem {
+  children : Array[Block]
+  meta : NodeMeta
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct NodeMeta {
+  mut attributes : Attributes?
+  mut auto_attributes : Attributes?
+  mut pos : Pos?
+}
+pub fn NodeMeta::empty() -> Self
+pub fn NodeMeta::new(attributes? : Attributes?, auto_attributes? : Attributes?, pos? : Pos?) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Pos {
+  start : SourceLoc
+  end : SourceLoc
+}
+pub fn Pos::new(SourceLoc, SourceLoc) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Reference {
+  label : String
+  destination : String
+  meta : NodeMeta
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Row {
+  mut head : Bool
+  cells : Array[Cell]
+  meta : NodeMeta
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SmartPunctType {
+  LeftSingleQuote
+  RightSingleQuote
+  LeftDoubleQuote
+  RightDoubleQuote
+  Ellipses
+  EmDash
+  EnDash
+}
+pub fn SmartPunctType::as_string(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SourceLoc {
+  line : Int32
+  col : Int32
+  offset : Int32
+}
+pub fn SourceLoc::new(Int32, Int32, Int32) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TaskListItem {
+  checkbox : CheckboxStatus
+  children : Array[Block]
+  meta : NodeMeta
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Term {
+  children : Array[Inline]
+  meta : NodeMeta
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Warning {
+  message : String
+  offset : Int32?
+  source_loc : SourceLoc?
+}
+pub fn Warning::at_loc(String, SourceLoc) -> Self
+pub fn Warning::at_offset(String, Int32) -> Self
+pub fn Warning::plain(String) -> Self
+pub fn Warning::render(Self) -> String
+
+// Type aliases
+
+// Traits
