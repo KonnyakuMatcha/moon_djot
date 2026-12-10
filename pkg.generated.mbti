@@ -1,0 +1,49 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "KonnyakuMatcha/moon_djot"
+
+import {
+  "KonnyakuMatcha/moon_djot/ast",
+  "KonnyakuMatcha/moon_djot/filter",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn apply_filter(@ast.Doc, @filter.Filter) -> Unit
+
+pub fn apply_filters(@ast.Doc, Array[@filter.Filter]) -> Unit
+
+pub fn from_pandoc(@json.Json) -> Result[@ast.Doc, String]
+
+pub fn from_pandoc_json(String) -> Result[@ast.Doc, String]
+
+pub fn parse(String, source_positions? : Bool, warn? : (@ast.Warning) -> Unit) -> @ast.Doc
+
+pub fn parse_events(String, warn? : (@ast.Warning) -> Unit) -> Array[@ast.Event]
+
+pub fn parse_from_events(Array[@ast.Event], String, source_positions? : Bool, warn? : (@ast.Warning) -> Unit) -> @ast.Doc
+
+pub fn render_ast(@ast.Doc) -> String
+
+pub fn render_ast_json(@ast.Doc, compact? : Bool) -> String
+
+pub fn render_djot(@ast.Doc, wrap_width? : Int32) -> String
+
+pub fn render_events(Array[@ast.Event]) -> String
+
+pub fn render_html(@ast.Doc, warn? : (@ast.Warning) -> Unit) -> String
+
+pub fn to_html(String, source_positions? : Bool, warn? : (@ast.Warning) -> Unit) -> String
+
+pub fn to_pandoc(@ast.Doc, warn? : (@ast.Warning) -> Unit) -> @json.Json
+
+pub fn to_pandoc_json(@ast.Doc, compact? : Bool, warn? : (@ast.Warning) -> Unit) -> String
+
+pub fn version() -> String
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits
