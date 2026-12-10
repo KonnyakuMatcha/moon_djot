@@ -1,0 +1,22 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "KonnyakuMatcha/moon_djot/html"
+
+import {
+  "KonnyakuMatcha/moon_djot/ast",
+}
+
+// Values
+pub fn render_html(@ast.Doc, options? : HTMLRenderOptions) -> String
+
+// Errors
+
+// Types and methods
+pub(all) struct HTMLRenderOptions {
+  warn : (@ast.Warning) -> Unit
+}
+pub fn HTMLRenderOptions::default() -> Self
+pub fn HTMLRenderOptions::new(warn? : (@ast.Warning) -> Unit) -> Self
+
+// Type aliases
+
+// Traits
