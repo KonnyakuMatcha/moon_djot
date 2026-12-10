@@ -1,0 +1,24 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "KonnyakuMatcha/moon_djot/pandoc"
+
+import {
+  "KonnyakuMatcha/moon_djot/ast",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn from_pandoc(@json.Json) -> Result[@ast.Doc, String]
+
+pub fn from_pandoc_json(String) -> Result[@ast.Doc, String]
+
+pub fn to_pandoc(@ast.Doc, warn? : (@ast.Warning) -> Unit) -> @json.Json
+
+pub fn to_pandoc_json(@ast.Doc, compact? : Bool, warn? : (@ast.Warning) -> Unit) -> String
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits
