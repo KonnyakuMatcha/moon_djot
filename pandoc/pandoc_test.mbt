@@ -36,14 +36,14 @@ test "pandoc spec: empty task items, table colspecs, missing ref warning, roundt
   )
   assert_eq(warnings, ["Reference missing not found."])
 
-  // Roundtrip Djot -> Pandoc JSON -> Djot Doc -> Djot text
-  let src = "# Heading\n\n*bold* and [a link](https://djot.net){.ext}\n"
+  // Roundtrip Djot -> Pandoc JSON -> Djot Doc -> Djot text across headings, tables, task lists, and definition lists
+  let src = "# Heading\n\n*bold* and [a link](https://djot.net){.ext}\n\n|a|b|\n|:--|--:|\n|1|2|\n^ cap\n\n- [X] done\n- [ ] todo\n\n: term\n\n  definition\n"
   let exported = @pandoc.to_pandoc_json(@parser.parse(src), compact=true)
   match @pandoc.from_pandoc_json(exported) {
     Ok(reimported) =>
       assert_eq(
         @renderer.render_djot(reimported),
-        "{#Heading}\n# Heading\n\n*bold* and [a link](https://djot.net){.ext}\n",
+        "{#Heading}\n# Heading\n\n*bold* and [a link](https://djot.net){.ext}\n\n|a|b|\n|:--|--:|\n|1|2|\n\n^ cap\n\n- [X] done\n- [ ] todo\n\n: term\n\n  definition\n",
       )
     Err(e) => fail(e)
   }

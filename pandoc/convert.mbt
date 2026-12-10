@@ -768,6 +768,98 @@ fn parse_pandoc_attr(j : Json) -> @ast.Attributes? {
 }
 
 ///|
+fn detect_pandoc_checkbox(raw_item : Json) -> @ast.CheckboxStatus? {
+  match raw_item {
+    Array(bs) if !bs.is_empty() =>
+      match bs[0] {
+        Object(bm) => {
+          let t_ok = bm.get("t") == Some(Json::string("Plain")) ||
+            bm.get("t") == Some(Json::string("Para"))
+          if !t_ok {
+            return None
+          }
+          match bm.get("c") {
+            Some(Array(inls)) if !inls.is_empty() => {
+              let next_is_space = inls.length() == 1 ||
+                (
+                  inls[1] is Object(sm) &&
+                  sm.get("t") == Some(Json::string("Space"))
+                )
+              if !next_is_space {
+                return None
+              }
+              match inls[0] {
+                Object(im) if im.get("t") == Some(Json::string("Str")) =>
+                  match im.get("c") {
+                    Some(String("\u{2612}")) =>
+                      Some(@ast.CheckboxStatus::Checked)
+                    Some(String("\u{2610}")) =>
+                      Some(@ast.CheckboxStatus::Unchecked)
+                    _ => None
+                  }
+                _ => None
+              }
+            }
+            _ => None
+          }
+        }
+        _ => None
+      }
+    _ => None
+  }
+}
+
+///|
+fn strip_pandoc_checkbox(raw_item : Json) -> Array[Json] {
+  match raw_item {
+    Array(bs) if !bs.is_empty() =>
+      match bs[0] {
+        Object(bm) =>
+          match (bm.get("t"), bm.get("c")) {
+            (Some(String(t_name)), Some(Array(inls))) => {
+              let skip = if inls.length() > 1 &&
+                inls[1] is Object(sm) &&
+                sm.get("t") == Some(Json::string("Space")) {
+                2
+              } else {
+                1
+              }
+              let rest_inls : Array[Json] = []
+              for k = skip; k < inls.length(); k = k + 1 {
+                rest_inls.push(inls[k])
+              }
+              let out : Array[Json] = []
+              if !rest_inls.is_empty() {
+                out.push(elt_with_c(t_name, Json::array(rest_inls)))
+              }
+              for k = 1; k < bs.length(); k = k + 1 {
+                out.push(bs[k])
+              }
+              out
+            }
+            _ => bs
+          }
+        _ => bs
+      }
+    _ => []
+  }
+}
+
+///|
+fn parse_pandoc_align(elt : Json, fallback : @ast.Alignment) -> @ast.Alignment {
+  match elt {
+    Object(m) =>
+      match m.get("t") {
+        Some(String("AlignLeft")) => @ast.Alignment::Left
+        Some(String("AlignRight")) => @ast.Alignment::Right
+        Some(String("AlignCenter")) => @ast.Alignment::Center
+        _ => fallback
+      }
+    _ => fallback
+  }
+}
+
+///|
 priv struct PandocImportCtx {
   footnotes : Map[String, @ast.Footnote]
   mut footnote_index : Int32
@@ -1279,11 +1371,19 @@ fn PandocImportCtx::import_block(
                   _ => ([], Some((1, "1.")))
                 }
               }
+              let checkboxes = rawitems.map(detect_pandoc_checkbox)
+              let mut all_task = tag == "BulletList" && !rawitems.is_empty()
+              for cb in checkboxes {
+                if cb is None {
+                  all_task = false
+                }
+              }
               let mut tight = false
-              let items : Array[@ast.ListItem] = []
-              for raw_it in rawitems {
-                let it_blks : Array[@ast.Block] = []
-                if raw_it is Array(bs) {
+              if all_task {
+                let task_items : Array[@ast.TaskListItem] = []
+                for idx = 0; idx < rawitems.length(); idx = idx + 1 {
+                  let bs = strip_pandoc_checkbox(rawitems[idx])
+                  let it_blks : Array[@ast.Block] = []
                   for b in bs {
                     if b is Object(bm) {
                       if bm.get("t") == Some(Json::string("Plain")) {
@@ -1294,27 +1394,280 @@ fn PandocImportCtx::import_block(
                     }
                     it_blks.push(self.import_block(b))
                   }
+                  let cb = checkboxes[idx].unwrap_or(
+                    @ast.CheckboxStatus::Unchecked,
+                  )
+                  task_items.push({
+                    checkbox: cb,
+                    children: it_blks,
+                    meta: @ast.NodeMeta::empty(),
+                  })
                 }
-                items.push({ children: it_blks, meta: @ast.NodeMeta::empty(), })
-              }
-              match ord_info {
-                None =>
-                  @ast.Block::BulletList(
-                    style="-",
-                    tight~,
-                    items~,
-                    meta=@ast.NodeMeta::empty(),
-                  )
-                Some((st, st_str)) =>
-                  @ast.Block::OrderedList(
-                    style=st_str,
-                    tight~,
-                    start=Some(st),
-                    items~,
-                    meta=@ast.NodeMeta::empty(),
-                  )
+                @ast.Block::TaskList(
+                  tight~,
+                  items=task_items,
+                  meta=@ast.NodeMeta::empty(),
+                )
+              } else {
+                let items : Array[@ast.ListItem] = []
+                for raw_it in rawitems {
+                  let it_blks : Array[@ast.Block] = []
+                  if raw_it is Array(bs) {
+                    for b in bs {
+                      if b is Object(bm) {
+                        if bm.get("t") == Some(Json::string("Plain")) {
+                          tight = true
+                        } else if bm.get("t") == Some(Json::string("Para")) {
+                          tight = false
+                        }
+                      }
+                      it_blks.push(self.import_block(b))
+                    }
+                  }
+                  items.push({
+                    children: it_blks,
+                    meta: @ast.NodeMeta::empty(),
+                  })
+                }
+                match ord_info {
+                  None =>
+                    @ast.Block::BulletList(
+                      style="-",
+                      tight~,
+                      items~,
+                      meta=@ast.NodeMeta::empty(),
+                    )
+                  Some((st, st_str)) =>
+                    @ast.Block::OrderedList(
+                      style=st_str,
+                      tight~,
+                      start=Some(st),
+                      items~,
+                      meta=@ast.NodeMeta::empty(),
+                    )
+                }
               }
             }
+            "DefinitionList" => {
+              let items : Array[@ast.DefinitionListItem] = []
+              if c_opt is Some(Array(raw_items)) {
+                for raw_it in raw_items {
+                  if raw_it is Array(pair) && pair.length() >= 2 {
+                    let term_inls = match pair[0] {
+                      Array(a) => self.import_inlines(a)
+                      _ => []
+                    }
+                    let def_blks : Array[@ast.Block] = []
+                    if pair[1] is Array(defs) {
+                      for d in defs {
+                        if d is Array(bs) {
+                          for b in bs {
+                            def_blks.push(self.import_block(b))
+                          }
+                        }
+                      }
+                    }
+                    items.push({
+                      term: {
+                        children: term_inls,
+                        meta: @ast.NodeMeta::empty(),
+                      },
+                      definition: {
+                        children: def_blks,
+                        meta: @ast.NodeMeta::empty(),
+                      },
+                      meta: @ast.NodeMeta::empty(),
+                    })
+                  }
+                }
+              }
+              @ast.Block::DefinitionList(items~, meta=@ast.NodeMeta::empty())
+            }
+            "Table" =>
+              if c_opt is Some(Array(args)) && args.length() >= 6 {
+                let attr = parse_pandoc_attr(args[0])
+                let mut cap_inls : Array[@ast.Inline] = []
+                if args[1] is Array(cap_arr) &&
+                  cap_arr.length() >= 2 &&
+                  cap_arr[1] is Array(cap_blks) &&
+                  cap_blks.length() == 1 &&
+                  cap_blks[0] is Object(cbm) &&
+                  (
+                    cbm.get("t") == Some(Json::string("Plain")) ||
+                    cbm.get("t") == Some(Json::string("Para"))
+                  ) &&
+                  cbm.get("c") is Some(Array(cinls)) {
+                  cap_inls = self.import_inlines(cinls)
+                }
+                let col_aligns : Array[@ast.Alignment] = []
+                if args[2] is Array(specs) {
+                  for sp in specs {
+                    if sp is Array(sp_pair) && !sp_pair.is_empty() {
+                      col_aligns.push(
+                        parse_pandoc_align(
+                          sp_pair[0],
+                          @ast.Alignment::DefaultAlign,
+                        ),
+                      )
+                    }
+                  }
+                }
+                let import_row = fn(
+                  raw_row : Json,
+                  is_head : Bool,
+                  row_head_cols : Int32,
+                ) -> @ast.Row? {
+                  if raw_row is Array(rp) &&
+                    rp.length() >= 2 &&
+                    rp[1] is Array(rcells) {
+                    let r_attr = parse_pandoc_attr(rp[0])
+                    let cells : Array[@ast.Cell] = []
+                    for ci = 0; ci < rcells.length(); ci = ci + 1 {
+                      if rcells[ci] is Array(ca) && ca.length() >= 5 {
+                        let c_attr = parse_pandoc_attr(ca[0])
+                        let def_al = if ci < col_aligns.length() {
+                          col_aligns[ci]
+                        } else {
+                          @ast.Alignment::DefaultAlign
+                        }
+                        let c_al = parse_pandoc_align(ca[1], def_al)
+                        let c_inls : Array[@ast.Inline] = match ca[4] {
+                          Array(cblks) if cblks.is_empty() => []
+                          Array(cblks) if cblks.length() == 1 &&
+                            cblks[0] is Object(cbm) &&
+                            (
+                              cbm.get("t") == Some(Json::string("Plain")) ||
+                              cbm.get("t") == Some(Json::string("Para"))
+                            ) &&
+                            cbm.get("c") is Some(Array(cin)) =>
+                            self.import_inlines(cin)
+                          _ =>
+                            [
+                              @ast.Inline::Str(
+                                text="((content omitted))",
+                                meta=@ast.NodeMeta::empty(),
+                              ),
+                            ]
+                        }
+                        cells.push({
+                          head: is_head || ci < row_head_cols,
+                          align: c_al,
+                          children: c_inls,
+                          meta: @ast.NodeMeta::new(attributes=c_attr),
+                        })
+                      }
+                    }
+                    Some({
+                      head: is_head,
+                      cells,
+                      meta: @ast.NodeMeta::new(attributes=r_attr),
+                    })
+                  } else {
+                    None
+                  }
+                }
+                let rows : Array[@ast.Row] = []
+                if args[3] is Array(thead) &&
+                  thead.length() >= 2 &&
+                  thead[1] is Array(hrows) {
+                  for hr in hrows {
+                    if import_row(hr, true, 0) is Some(r) {
+                      rows.push(r)
+                    }
+                  }
+                }
+                if args[4] is Array(tbodies) {
+                  for tb in tbodies {
+                    if tb is Array(tba) && tba.length() >= 4 {
+                      let rhc = match tba[1] {
+                        Number(n, ..) => n.to_int()
+                        _ => 0
+                      }
+                      if tba[2] is Array(subheads) {
+                        for sh in subheads {
+                          if import_row(sh, true, rhc) is Some(r) {
+                            rows.push(r)
+                          }
+                        }
+                      }
+                      if tba[3] is Array(brows) {
+                        for br in brows {
+                          if import_row(br, false, rhc) is Some(r) {
+                            rows.push(r)
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+                if args[5] is Array(tfoot) &&
+                  tfoot.length() >= 2 &&
+                  tfoot[1] is Array(frows) {
+                  for fr in frows {
+                    if import_row(fr, false, 0) is Some(r) {
+                      rows.push(r)
+                    }
+                  }
+                }
+                @ast.Block::Table(
+                  caption={ children: cap_inls, meta: @ast.NodeMeta::empty(), },
+                  rows~,
+                  meta=@ast.NodeMeta::new(attributes=attr),
+                )
+              } else {
+                @ast.Block::Table(
+                  caption={ children: [], meta: @ast.NodeMeta::empty(), },
+                  rows=[],
+                  meta=@ast.NodeMeta::empty(),
+                )
+              }
+            "Figure" =>
+              if c_opt is Some(Array(args)) && args.length() >= 3 {
+                let attr = parse_pandoc_attr(args[0])
+                let blks : Array[@ast.Block] = []
+                if args[2] is Array(body_blks) {
+                  for b in body_blks {
+                    blks.push(self.import_block(b))
+                  }
+                }
+                if args[1] is Array(cap_arr) &&
+                  cap_arr.length() >= 2 &&
+                  cap_arr[1] is Array(cap_blks) {
+                  for b in cap_blks {
+                    blks.push(self.import_block(b))
+                  }
+                }
+                @ast.Block::Div(
+                  children=blks,
+                  meta=@ast.NodeMeta::new(attributes=attr),
+                )
+              } else {
+                @ast.Block::Div(children=[], meta=@ast.NodeMeta::empty())
+              }
+            "LineBlock" => {
+              let ils : Array[@ast.Inline] = []
+              if c_opt is Some(Array(lines)) {
+                for li = 0; li < lines.length(); li = li + 1 {
+                  if li > 0 {
+                    ils.push(
+                      @ast.Inline::HardBreak(meta=@ast.NodeMeta::empty()),
+                    )
+                  }
+                  if lines[li] is Array(line_inls) {
+                    for x in self.import_inlines(line_inls) {
+                      ils.push(x)
+                    }
+                  }
+                }
+              }
+              @ast.Block::Para(children=ils, meta=@ast.NodeMeta::empty())
+            }
+            "Null" =>
+              @ast.Block::RawBlock(
+                format="none",
+                text="",
+                meta=@ast.NodeMeta::empty(),
+              )
             _ =>
               @ast.Block::RawBlock(
                 format="error",
