@@ -230,8 +230,8 @@ fn get_unique_identifier(s : String, identifiers : Map[String, Bool]) -> String 
   let words : Array[String] = []
   let cur = StringBuilder()
   let mut has_chars = false
-  for i = 0; i < s.length(); i = i + 1 {
-    let c = @ast.cu_at(s, i)
+  for ch in s {
+    let c = ch.to_int()
     if is_id_strip_char(c) {
       if has_chars {
         words.push(cur.to_string())
@@ -239,7 +239,7 @@ fn get_unique_identifier(s : String, identifiers : Map[String, Bool]) -> String 
         has_chars = false
       }
     } else {
-      cur.write_char(c.unsafe_to_char())
+      cur.write_char(ch)
       has_chars = true
     }
   }
@@ -306,20 +306,20 @@ fn unescape_attr_value(raw : String) -> String {
   // Step 1: collapse `[ \r\n]+` to `" "`
   let step1 = StringBuilder()
   let mut in_ws = false
-  for i = 0; i < raw.length(); i = i + 1 {
-    let c = @ast.cu_at(raw, i)
+  for ch in raw {
+    let c = ch.to_int()
     if c == 32 || c == 13 || c == 10 {
       if !in_ws {
         step1.write_char(' ')
         in_ws = true
       }
     } else {
-      step1.write_char(c.unsafe_to_char())
+      step1.write_char(ch)
       in_ws = false
     }
   }
   let collapsed = step1.to_string()
-  // Step 2: resolve backslash escapes
+  // Step 2: resolve backslash escapes while keeping surrogate pairs intact
   let out = StringBuilder()
   let mut i = 0
   let len = collapsed.length()
@@ -327,6 +327,13 @@ fn unescape_attr_value(raw : String) -> String {
     let c = @ast.cu_at(collapsed, i)
     if c == 92 && i + 1 < len && is_attr_escapable(@ast.cu_at(collapsed, i + 1)) {
       out.write_char(@ast.cu_at(collapsed, i + 1).unsafe_to_char())
+      i = i + 2
+    } else if c >= 0xD800 &&
+      c <= 0xDBFF &&
+      i + 1 < len &&
+      @ast.cu_at(collapsed, i + 1) >= 0xDC00 &&
+      @ast.cu_at(collapsed, i + 1) <= 0xDFFF {
+      out.write_string(@ast.slice_range(collapsed, i, i + 2))
       i = i + 2
     } else {
       out.write_char(c.unsafe_to_char())
@@ -339,10 +346,10 @@ fn unescape_attr_value(raw : String) -> String {
 ///|
 fn strip_cr_lf(s : String) -> String {
   let buf = StringBuilder()
-  for i = 0; i < s.length(); i = i + 1 {
-    let c = @ast.cu_at(s, i)
+  for ch in s {
+    let c = ch.to_int()
     if c != 13 && c != 10 {
-      buf.write_char(c.unsafe_to_char())
+      buf.write_char(ch)
     }
   }
   buf.to_string()

@@ -3,8 +3,8 @@
 pub fn json_quote(s : String) -> String {
   let buf = StringBuilder()
   buf.write_char('"')
-  for i = 0; i < s.length(); i = i + 1 {
-    let c = @ast.cu_at(s, i)
+  for ch in s {
+    let c = ch.to_int()
     match c {
       34 => buf.write_string("\\\"")
       92 => buf.write_string("\\\\")
@@ -21,7 +21,7 @@ pub fn json_quote(s : String) -> String {
         buf.write_char(hi)
         buf.write_char(lo)
       }
-      _ => buf.write_char(c.unsafe_to_char())
+      _ => buf.write_char(ch)
     }
   }
   buf.write_char('"')

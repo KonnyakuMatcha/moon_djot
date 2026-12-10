@@ -289,9 +289,15 @@ fn DjotWriter::new(wrap_width : Int32) -> DjotWriter {
 fn DjotWriter::escape_text(self : DjotWriter, s : String) -> String {
   let buf = StringBuilder()
   let len = s.length()
-  for i = 0; i < len; i = i + 1 {
+  let mut i = 0
+  while i < len {
     let c = @ast.cu_at(s, i)
     let next_c = @ast.cu_at(s, i + 1)
+    if c >= 0xD800 && c <= 0xDBFF && next_c >= 0xDC00 && next_c <= 0xDFFF {
+      buf.write_string(@ast.slice_range(s, i, i + 2))
+      i = i + 2
+      continue
+    }
     let should_esc = match c {
       // ~ ` ' " $ { } [ ] ^ < > \ * _ |
       126
@@ -319,6 +325,7 @@ fn DjotWriter::escape_text(self : DjotWriter, s : String) -> String {
       buf.write_char('\\')
     }
     buf.write_char(c.unsafe_to_char())
+    i = i + 1
   }
   let escaped = buf.to_string()
   if (self.column == 0 || self.column == self.end_of_prefix) &&

@@ -41,13 +41,12 @@ fn escape_html(s : String) -> String {
     return s
   }
   let buf = StringBuilder()
-  for i = 0; i < s.length(); i = i + 1 {
-    let c = @ast.cu_at(s, i)
-    match c {
-      38 => buf.write_string("&amp;")
-      60 => buf.write_string("&lt;")
-      62 => buf.write_string("&gt;")
-      _ => buf.write_char(c.unsafe_to_char())
+  for ch in s {
+    match ch {
+      '&' => buf.write_string("&amp;")
+      '<' => buf.write_string("&lt;")
+      '>' => buf.write_string("&gt;")
+      _ => buf.write_char(ch)
     }
   }
   buf.to_string()
@@ -67,14 +66,13 @@ fn escape_attr(s : String) -> String {
     return s
   }
   let buf = StringBuilder()
-  for i = 0; i < s.length(); i = i + 1 {
-    let c = @ast.cu_at(s, i)
-    match c {
-      38 => buf.write_string("&amp;")
-      60 => buf.write_string("&lt;")
-      62 => buf.write_string("&gt;")
-      34 => buf.write_string("&quot;")
-      _ => buf.write_char(c.unsafe_to_char())
+  for ch in s {
+    match ch {
+      '&' => buf.write_string("&amp;")
+      '<' => buf.write_string("&lt;")
+      '>' => buf.write_string("&gt;")
+      '"' => buf.write_string("&quot;")
+      _ => buf.write_char(ch)
     }
   }
   buf.to_string()

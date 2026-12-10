@@ -122,20 +122,19 @@ pub fn normalize_label(label : String) -> String {
       break
     }
   }
+  let trimmed = slice_inclusive(label, start, end)
   let mut in_ws = false
-  let mut i = start
-  while i <= end {
-    let c = cu_at(label, i)
+  for ch in trimmed {
+    let c = ch.to_int()
     if c == 32 || c == 9 || c == 10 || c == 13 {
       if !in_ws {
         buf.write_char(' ')
         in_ws = true
       }
     } else {
-      buf.write_char(c.unsafe_to_char())
+      buf.write_char(ch)
       in_ws = false
     }
-    i = i + 1
   }
   buf.to_string()
 }
