@@ -6,6 +6,14 @@ on:
       - main
       - master
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Pin compiler release so formatting and .mbti checks stay deterministic.
+  MOONBIT_VERSION: "1.0.0-rc2+ca74ebe6d"
 
 jobs:
   quality:
@@ -28,24 +36,32 @@ jobs:
 
       - name: Setup MoonBit
         uses: ./.github/actions/setup-moonbit
+        with:
+          version: ${{ env.MOONBIT_VERSION }}
 
-      - name: Show Moon Version
+      - name: Verify MoonBit Toolchain
         shell: bash
-        run: moon version --all
+        run: |
+          versions="$(moon version --all)"
+          compiler="$(moonc -v)"
+          printf '%s\n%s\n' "$versions" "$compiler"
+          grep -Fq "$MOONBIT_VERSION" <<<"$compiler"
+          {
+            echo '### Validated MoonBit Toolchain'
+            echo '```text'
+            printf '%s\n%s\n' "$versions" "$compiler"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Check (deny warnings)
+      - name: Check (all targets, deny warnings)
         shell: bash
         run: moon check --target all --deny-warn
 
-      - name: Format Check
-        if: matrix.os == 'ubuntu-latest'
-        shell: bash
-        run: moon fmt --check
-
-      - name: Info Check
+      - name: Format & Interface Check
         if: matrix.os == 'ubuntu-latest'
         shell: bash
         run: |
+          moon fmt --check
           moon info
           if git status --porcelain | grep -E '\.mbti$' >/dev/null; then
             echo "moon info updated .mbti files. Run 'moon info' locally and commit changes."
@@ -53,21 +69,28 @@ jobs:
             exit 1
           fi
 
-      - name: Test (Wasm-GC & JS across all OS)
+      - name: Test (wasm-gc, wasm, js across all OS)
         shell: bash
         run: |
-          moon test --target wasm-gc
-          moon test --target wasm
-          moon test --target js
+          moon test --target wasm-gc --deny-warn
+          moon test --target wasm --deny-warn
+          moon test --target js --deny-warn
 
-      - name: Test (Native on Unix)
+      - name: Test (native on Unix)
         if: matrix.os != 'windows-latest'
         shell: bash
-        run: moon test --target native
+        run: moon test --target native --deny-warn
 
-      - name: CLI Smoke Test
+      - name: Run CLI & Downstream Workflow Examples
         shell: bash
-        run: moon run cmd/main --target wasm-gc -- --demo
+        run: |
+          moon run cmd/main --target wasm-gc --deny-warn -- --demo
+          moon run examples/ssg_outline --target wasm-gc --deny-warn
+          moon run examples/lint_format --target wasm-gc --deny-warn
+          moon run examples/pandoc_bridge --target wasm-gc --deny-warn
+          moon run examples/ssg_outline --target js --deny-warn
+          moon run examples/lint_format --target js --deny-warn
+          moon run examples/pandoc_bridge --target js --deny-warn
 
       - name: Package Check
         if: matrix.os == 'ubuntu-latest'

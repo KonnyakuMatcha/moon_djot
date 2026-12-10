@@ -10,4 +10,6 @@ license = "MIT"
 
 keywords = [ "djot", "markup", "parser", "ast", "html", "pandoc" ]
 
-description = "MoonBit port of Djot (jgm/djot.js v0.3.2): streaming event parser, typed AST, HTML/Djot/Pandoc converters, and AST filters."
+preferred_target = "wasm-gc"
+
+description = "Pure MoonBit Djot light-markup parser, typed AST filter, HTML5/Djot renderer, and Pandoc JSON v1.23 converter (baseline: jgm/djot.js v0.3.2)."
