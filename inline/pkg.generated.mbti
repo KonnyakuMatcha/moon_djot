@@ -1,0 +1,36 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "KonnyakuMatcha/moon_djot/inline"
+
+import {
+  "KonnyakuMatcha/moon_djot/ast",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+pub struct InlineParser {
+  warn : (@ast.Warning) -> Unit
+  subject : String
+  matches : Array[@ast.Event]
+  mut verbatim : Int32
+  mut verbatim_type : String
+  mut destination : Bool
+  mut firstpos : Int32
+  mut last_pos : Int32
+  mut allow_attributes : Bool
+  mut attribute_start : Int32?
+  // private fields
+}
+pub fn InlineParser::feed(Self, Int32, Int32) -> Unit
+pub fn InlineParser::get_matches(Self) -> Array[@ast.Event]
+pub fn InlineParser::in_verbatim(Self) -> Bool
+pub fn InlineParser::lastpos(Self) -> Int32
+pub fn InlineParser::new(String, warn? : (@ast.Warning) -> Unit) -> Self
+pub fn InlineParser::reparse_attributes(Self) -> Unit
+pub fn InlineParser::set_attribute_slices(Self, Array[(Int32, Int32)]) -> Unit
+
+// Type aliases
+
+// Traits
