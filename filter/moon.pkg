@@ -1,0 +1,8 @@
+import {
+  "KonnyakuMatcha/moon_djot/ast",
+}
+
+import {
+  "KonnyakuMatcha/moon_djot/html",
+  "KonnyakuMatcha/moon_djot/parser",
+} for "test"

@@ -1,0 +1,36 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "KonnyakuMatcha/moon_djot/filter"
+
+import {
+  "KonnyakuMatcha/moon_djot/ast",
+}
+
+// Values
+pub fn apply_filter(@ast.Doc, Filter) -> Unit
+
+pub fn apply_filters(@ast.Doc, Array[Filter]) -> Unit
+
+// Errors
+
+// Types and methods
+pub(all) struct Filter {
+  inline_enter : (@ast.Inline) -> FilterAction[@ast.Inline]
+  inline_exit : (@ast.Inline) -> FilterAction[@ast.Inline]
+  block_enter : (@ast.Block) -> FilterAction[@ast.Block]
+  block_exit : (@ast.Block) -> FilterAction[@ast.Block]
+  footnote_enter : (@ast.Footnote) -> Bool
+  footnote_exit : (@ast.Footnote) -> Unit
+}
+pub fn Filter::new(inline_enter? : (@ast.Inline) -> FilterAction[@ast.Inline], inline_exit? : (@ast.Inline) -> FilterAction[@ast.Inline], block_enter? : (@ast.Block) -> FilterAction[@ast.Block], block_exit? : (@ast.Block) -> FilterAction[@ast.Block], footnote_enter? : (@ast.Footnote) -> Bool, footnote_exit? : (@ast.Footnote) -> Unit) -> Self
+
+pub(all) enum FilterAction[T] {
+  Keep
+  Replace(T)
+  Splice(Array[T])
+  Stop
+  StopWith(Array[T])
+}
+
+// Type aliases
+
+// Traits
