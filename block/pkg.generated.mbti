@@ -1,0 +1,34 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "KonnyakuMatcha/moon_djot/block"
+
+import {
+  "KonnyakuMatcha/moon_djot/ast",
+}
+
+// Values
+pub fn parse_events(String, warn? : (@ast.Warning) -> Unit) -> Array[@ast.Event]
+
+// Errors
+
+// Types and methods
+pub struct EventParser {
+  warn : (@ast.Warning) -> Unit
+  subject : String
+  maxoffset : Int32
+  mut indent : Int32
+  mut startline : Int32
+  mut starteol : Int32
+  mut endeol : Int32
+  matches : Array[@ast.Event]
+  mut pos : Int32
+  mut last_matched_container : Int32
+  mut finished_line : Bool
+  mut returned : Int32
+  // private fields
+}
+pub fn EventParser::new(String, warn? : (@ast.Warning) -> Unit) -> Self
+pub fn EventParser::next_event(Self) -> @ast.Event?
+
+// Type aliases
+
+// Traits
