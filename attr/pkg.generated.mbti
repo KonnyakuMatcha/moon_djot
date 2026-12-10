@@ -1,0 +1,57 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "KonnyakuMatcha/moon_djot/attr"
+
+import {
+  "KonnyakuMatcha/moon_djot/ast",
+  "moonbitlang/core/debug",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+pub enum AttrState {
+  Scanning
+  ScanningId
+  ScanningClass
+  ScanningKey
+  ScanningValue
+  ScanningBareValue
+  ScanningQuotedValue
+  ScanningQuotedValueContinuation
+  ScanningEscaped
+  ScanningEscapedInContinuation
+  ScanningComment
+  FailState
+  DoneState
+  Start
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum AttrStatus {
+  Done
+  Fail
+  Continue
+}
+
+pub struct AttributeParser {
+  subject : String
+  mut state : AttrState
+  mut begin : Int32?
+  mut lastpos : Int32?
+  matches : Array[@ast.Event]
+}
+pub fn AttributeParser::feed(Self, Int32, Int32) -> FeedResult
+pub fn AttributeParser::get_matches(Self) -> Array[@ast.Event]
+pub fn AttributeParser::new(String) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct FeedResult {
+  status : AttrStatus
+  position : Int32
+}
+
+// Type aliases
+
+// Traits
