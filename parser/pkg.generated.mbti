@@ -1,0 +1,34 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "KonnyakuMatcha/moon_djot/parser"
+
+import {
+  "KonnyakuMatcha/moon_djot/ast",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn doc_to_json(@ast.Doc) -> @json.Json
+
+pub fn json_quote(String) -> String
+
+pub fn parse(String, options? : ParseOptions) -> @ast.Doc
+
+pub fn parse_from_events(Array[@ast.Event], String, options? : ParseOptions) -> @ast.Doc
+
+pub fn render_ast(@ast.Doc) -> String
+
+pub fn render_ast_json(@ast.Doc, compact? : Bool) -> String
+
+// Errors
+
+// Types and methods
+pub(all) struct ParseOptions {
+  source_positions : Bool
+  warn : (@ast.Warning) -> Unit
+}
+pub fn ParseOptions::default() -> Self
+pub fn ParseOptions::new(source_positions? : Bool, warn? : (@ast.Warning) -> Unit) -> Self
+
+// Type aliases
+
+// Traits
