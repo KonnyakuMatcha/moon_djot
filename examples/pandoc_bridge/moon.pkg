@@ -1,0 +1,7 @@
+pkgtype(kind: "executable")
+
+import {
+  "KonnyakuMatcha/moon_djot" @djot,
+  "KonnyakuMatcha/moon_djot/ast",
+  "KonnyakuMatcha/moon_djot/filter",
+}
