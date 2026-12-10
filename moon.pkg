@@ -7,3 +7,7 @@ import {
   "KonnyakuMatcha/moon_djot/parser",
   "KonnyakuMatcha/moon_djot/renderer",
 }
+
+import {
+  "moonbitlang/core/bench",
+} for "test"

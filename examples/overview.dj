@@ -1,0 +1,27 @@
+{#overview}
+# Djot 标记语言示例
+
+Djot 是由 CommonMark 与 Pandoc 作者 [John MacFarlane][jgm] 设计的轻量标记语言，用来消除传统 Markdown 定界符嵌套的二义性，并原生内置属性、表格标题、数学公式、批注与自定义容器。
+
+## 行内语法
+
+支持 *加粗*、_斜体_、{=高亮标记=}、{+新增内容+}、{-删除内容-}、H~2~O、2^10^、[带类名的行内片段]{.tag #inline-tag}、行内公式 $`\sum_{k=1}^n k = \frac{n(n+1)}{2}` 以及脚注[^arch]。
+
+::: note
+块级属性写在元素前一行（如 `{#overview}`），行内属性紧贴在元素或词尾之后（如 `[文本]{.tag}`）。
+:::
+
+## 表格与任务列表
+
+| 模块 | 输入 | 输出 |
+|:---|:---:|---:|
+| `block` / `inline` | Djot 文本 | 线性 `Event` 流 |
+| `parser` | `Event` 流 | 强类型 `Doc` AST |
+| `html` / `renderer` / `pandoc` | `Doc` AST | HTML5 / Djot / Pandoc JSON |
+^ `moon_djot` 处理管线
+
+- [x] 通过上游 `jgm/djot.js` v0.3.2 全部 317 条规范测试
+- [x] 支持 AST Filter 遍历改写与 Pandoc JSON v1.23 互转
+
+[jgm]: https://djot.net
+[^arch]: 两阶段无回溯扫描架构，在恶意嵌套定界符输入下仍保持线性时间。
