@@ -1,24 +1,75 @@
 ///|
+/// Context passed to custom HTML override callbacks during `render_html`.
+/// Shares the active renderer state (tight-list mode, reference table,
+/// footnote numbering, and warning sink) so nested calls preserve endnotes
+/// and link resolution.
+pub struct HTMLRenderContext {
+  priv state : RenderState
+}
+
+///|
+/// Custom node renderers matching upstream `@djot/djot` `HTMLRenderOptions.overrides`,
+/// adapted for MoonBit with both typed ADT hooks (`block`, `inline`, `doc`)
+/// and AST-tag lookup maps (`block_tags`, `inline_tags`).
+///
+/// For `block`, `inline`, and `doc`, returning `Some(html)` replaces the node's
+/// output with `html`, while returning `None` falls through to `block_tags` /
+/// `inline_tags` and then the built-in HTML5 renderer.
+pub(all) struct HTMLOverrides {
+  doc : ((@ast.Doc, HTMLRenderContext) -> String?)?
+  block : ((@ast.Block, HTMLRenderContext) -> String?)?
+  inline : ((@ast.Inline, HTMLRenderContext) -> String?)?
+  block_tags : Map[String, (@ast.Block, HTMLRenderContext) -> String]
+  inline_tags : Map[String, (@ast.Inline, HTMLRenderContext) -> String]
+}
+
+///|
+pub fn HTMLOverrides::none() -> HTMLOverrides {
+  {
+    doc: None,
+    block: None,
+    inline: None,
+    block_tags: Map([]),
+    inline_tags: Map([]),
+  }
+}
+
+///|
+pub fn HTMLOverrides::new(
+  doc? : (@ast.Doc, HTMLRenderContext) -> String?,
+  block? : (@ast.Block, HTMLRenderContext) -> String?,
+  inline? : (@ast.Inline, HTMLRenderContext) -> String?,
+  block_tags~ : Map[String, (@ast.Block, HTMLRenderContext) -> String] = Map([]),
+  inline_tags~ : Map[String, (@ast.Inline, HTMLRenderContext) -> String] = Map([]),
+) -> HTMLOverrides {
+  { doc, block, inline, block_tags, inline_tags, }
+}
+
+///|
 pub(all) struct HTMLRenderOptions {
   warn : (@ast.Warning) -> Unit
+  overrides : HTMLOverrides
 }
 
 ///|
 pub fn HTMLRenderOptions::default() -> HTMLRenderOptions {
-  { warn: fn(_w) { () }, }
+  { warn: fn(_w) { () }, overrides: HTMLOverrides::none(), }
 }
 
 ///|
 pub fn HTMLRenderOptions::new(
   warn~ : (@ast.Warning) -> Unit = fn(_w) { () },
+  overrides~ : HTMLOverrides = HTMLOverrides::none(),
 ) -> HTMLRenderOptions {
-  { warn, }
+  { warn, overrides, }
 }
 
 ///|
 priv enum RenderWork {
   EnterBlock(@ast.Block)
+  EnterBlockDefault(@ast.Block)
   EnterInline(@ast.Inline)
+  EnterInlineDefault(@ast.Inline)
   EnterListItem(@ast.ListItem)
   EnterTaskItem(@ast.TaskListItem)
   EnterDefItem(@ast.DefinitionListItem)
@@ -28,7 +79,8 @@ priv enum RenderWork {
 }
 
 ///|
-fn escape_html(s : String) -> String {
+/// Escapes HTML text content (`&`, `<`, `>`).
+pub fn escape_html(s : String) -> String {
   let mut needs = false
   for i = 0; i < s.length(); i = i + 1 {
     let c = @ast.cu_at(s, i)
@@ -53,7 +105,8 @@ fn escape_html(s : String) -> String {
 }
 
 ///|
-fn escape_attr(s : String) -> String {
+/// Escapes HTML double-quoted attribute values (`&`, `<`, `>`, `"`).
+pub fn escape_attr(s : String) -> String {
   let mut needs = false
   for i = 0; i < s.length(); i = i + 1 {
     let c = @ast.cu_at(s, i)
@@ -217,6 +270,9 @@ fn push_blocks_rev(
 ///|
 priv struct RenderState {
   warn : (@ast.Warning) -> Unit
+  overrides : HTMLOverrides
+  has_block_override : Bool
+  has_inline_override : Bool
   mut tight : Bool
   footnote_index : Map[String, Int32]
   ordered_footnote_labels : Array[String]
@@ -227,14 +283,470 @@ priv struct RenderState {
 }
 
 ///|
-fn RenderState::render_blocks_to_string(
-  self : RenderState,
+/// Escapes HTML text (`&`, `<`, `>`).
+pub fn HTMLRenderContext::escape(
+  self : HTMLRenderContext,
+  s : String,
+) -> String {
+  ignore(self)
+  escape_html(s)
+}
+
+///|
+/// Escapes HTML attribute text (`&`, `<`, `>`, `"`).
+pub fn HTMLRenderContext::escape_attribute(
+  self : HTMLRenderContext,
+  s : String,
+) -> String {
+  ignore(self)
+  escape_attr(s)
+}
+
+///|
+/// Returns whether the renderer is currently inside a tight list item.
+pub fn HTMLRenderContext::is_tight(self : HTMLRenderContext) -> Bool {
+  self.state.tight
+}
+
+///|
+/// Emits a warning to the active `HTMLRenderOptions.warn` callback.
+pub fn HTMLRenderContext::emit_warning(
+  self : HTMLRenderContext,
+  warning : @ast.Warning,
+) -> Unit {
+  (self.state.warn)(warning)
+}
+
+///|
+/// Renders an opening HTML tag (`<tag ...>`) merging `extra_attrs`, node attributes,
+/// auto attributes, and `data-startpos`/`data-endpos` when present.
+pub fn HTMLRenderContext::render_open_tag(
+  self : HTMLRenderContext,
+  tag : String,
+  meta : @ast.NodeMeta,
+  extra_attrs~ : Array[(String, String)] = [],
+) -> String {
+  ignore(self)
+  let buf = StringBuilder()
+  write_open_tag(buf, tag, meta, extra_attrs)
+  buf.to_string()
+}
+
+///|
+/// Resolves link or image destination and inherited reference attributes,
+/// emitting a render-time warning if a reference label is undefined.
+pub fn HTMLRenderContext::resolve_link_or_image_attrs(
+  self : HTMLRenderContext,
+  is_image : Bool,
+  destination : String?,
+  reference : String?,
+  children : Array[@ast.Inline],
+  meta : @ast.NodeMeta,
+) -> Array[(String, String)] {
+  self.state.resolve_link_or_image_attrs(
+    is_image, destination, reference, children, meta,
+  )
+}
+
+///|
+/// Renders an array of `Block` nodes through the active renderer (applying overrides).
+pub fn HTMLRenderContext::render_blocks(
+  self : HTMLRenderContext,
   blocks : Array[@ast.Block],
 ) -> String {
-  let out = StringBuilder()
   let stack : Array[RenderWork] = []
   push_blocks_rev(stack, blocks)
+  self.state.run_work_stack(stack)
+}
 
+///|
+/// Renders an array of `Inline` nodes through the active renderer (applying overrides).
+pub fn HTMLRenderContext::render_inlines(
+  self : HTMLRenderContext,
+  inlines : Array[@ast.Inline],
+) -> String {
+  let stack : Array[RenderWork] = []
+  push_inlines_rev(stack, inlines)
+  self.state.run_work_stack(stack)
+}
+
+///|
+/// Renders `block` using the built-in HTML5 rule for `block` itself while still
+/// applying active overrides to any nested child blocks or inlines.
+pub fn HTMLRenderContext::render_block_default(
+  self : HTMLRenderContext,
+  block : @ast.Block,
+) -> String {
+  self.state.run_work_stack([EnterBlockDefault(block)])
+}
+
+///|
+/// Renders `inline` using the built-in HTML5 rule for `inline` itself while still
+/// applying active overrides to any nested child inlines.
+pub fn HTMLRenderContext::render_inline_default(
+  self : HTMLRenderContext,
+  inline : @ast.Inline,
+) -> String {
+  self.state.run_work_stack([EnterInlineDefault(inline)])
+}
+
+///|
+/// Renders the full document body and endnotes section using the built-in `doc` layout
+/// while still applying block and inline overrides inside the document.
+pub fn HTMLRenderContext::render_doc_default(
+  self : HTMLRenderContext,
+  doc : @ast.Doc,
+) -> String {
+  self.state.render_doc_body_and_endnotes(doc)
+}
+
+///|
+fn RenderState::try_block_override(
+  self : RenderState,
+  block : @ast.Block,
+) -> String? {
+  if !self.has_block_override {
+    return None
+  }
+  let ctx : HTMLRenderContext = { state: self, }
+  match self.overrides.block {
+    Some(hook) =>
+      match hook(block, ctx) {
+        Some(rendered) => return Some(rendered)
+        None => ()
+      }
+    None => ()
+  }
+  match self.overrides.block_tags.get(block.tag()) {
+    Some(tag_hook) => Some(tag_hook(block, ctx))
+    None => None
+  }
+}
+
+///|
+fn RenderState::try_inline_override(
+  self : RenderState,
+  inline : @ast.Inline,
+) -> String? {
+  if !self.has_inline_override {
+    return None
+  }
+  let ctx : HTMLRenderContext = { state: self, }
+  match self.overrides.inline {
+    Some(hook) =>
+      match hook(inline, ctx) {
+        Some(rendered) => return Some(rendered)
+        None => ()
+      }
+    None => ()
+  }
+  match self.overrides.inline_tags.get(inline.tag()) {
+    Some(tag_hook) => Some(tag_hook(inline, ctx))
+    None => None
+  }
+}
+
+///|
+fn RenderState::emit_block_default(
+  self : RenderState,
+  out : StringBuilder,
+  stack : Array[RenderWork],
+  block : @ast.Block,
+) -> Unit {
+  match block {
+    @ast.Block::Para(children~, meta~) =>
+      if self.tight {
+        stack.push(EmitClose("\n", None))
+        push_inlines_rev(stack, children)
+      } else {
+        write_open_tag(out, "p", meta, [])
+        stack.push(EmitClose("</p>\n", None))
+        push_inlines_rev(stack, children)
+      }
+    @ast.Block::BlockQuote(children~, meta~) => {
+      let old_t = self.tight
+      self.tight = false
+      write_open_tag(out, "blockquote", meta, [])
+      out.write_char('\n')
+      stack.push(EmitClose("</blockquote>\n", Some(old_t)))
+      push_blocks_rev(stack, children)
+    }
+    @ast.Block::Div(children~, meta~) => {
+      let old_t = self.tight
+      self.tight = false
+      write_open_tag(out, "div", meta, [])
+      out.write_char('\n')
+      stack.push(EmitClose("</div>\n", Some(old_t)))
+      push_blocks_rev(stack, children)
+    }
+    @ast.Block::Section(children~, meta~) => {
+      write_open_tag(out, "section", meta, [])
+      out.write_char('\n')
+      stack.push(EmitClose("</section>\n", None))
+      push_blocks_rev(stack, children)
+    }
+    @ast.Block::Heading(level~, children~, meta~) => {
+      let tag = "h\{level}"
+      write_open_tag(out, tag, meta, [])
+      stack.push(EmitClose("</\{tag}>\n", None))
+      push_inlines_rev(stack, children)
+    }
+    @ast.Block::ThematicBreak(meta~) => {
+      write_open_tag(out, "hr", meta, [])
+      out.write_char('\n')
+    }
+    @ast.Block::CodeBlock(lang~, text~, meta~) => {
+      write_open_tag(out, "pre", meta, [])
+      out.write_string("<code")
+      match lang {
+        Some(l) if !l.is_empty() => {
+          out.write_string(" class=\"language-")
+          out.write_string(escape_attr(l))
+          out.write_char('"')
+        }
+        _ => ()
+      }
+      out.write_char('>')
+      out.write_string(escape_html(text))
+      out.write_string("</code></pre>\n")
+    }
+    @ast.Block::RawBlock(format~, text~, ..) =>
+      if format == "html" {
+        out.write_string(text)
+      }
+    @ast.Block::BulletList(tight~, items~, meta~, ..) => {
+      let old_t = self.tight
+      self.tight = tight
+      write_open_tag(out, "ul", meta, [])
+      out.write_char('\n')
+      stack.push(EmitClose("</ul>\n", Some(old_t)))
+      let mut i = items.length() - 1
+      while i >= 0 {
+        stack.push(EnterListItem(items[i]))
+        i = i - 1
+      }
+    }
+    @ast.Block::TaskList(tight~, items~, meta~) => {
+      let old_t = self.tight
+      self.tight = tight
+      write_open_tag(out, "ul", meta, [("class", "task-list")])
+      out.write_char('\n')
+      stack.push(EmitClose("</ul>\n", Some(old_t)))
+      let mut i = items.length() - 1
+      while i >= 0 {
+        stack.push(EnterTaskItem(items[i]))
+        i = i - 1
+      }
+    }
+    @ast.Block::OrderedList(style~, tight~, start~, items~, meta~) => {
+      let old_t = self.tight
+      self.tight = tight
+      let extra : Array[(String, String)] = []
+      match start {
+        Some(st) if st != 1 => extra.push(("start", st.to_string()))
+        _ => ()
+      }
+      if !style.contains("1") {
+        extra.push(("type", strip_list_delims(style)))
+      }
+      write_open_tag(out, "ol", meta, extra)
+      out.write_char('\n')
+      stack.push(EmitClose("</ol>\n", Some(old_t)))
+      let mut i = items.length() - 1
+      while i >= 0 {
+        stack.push(EnterListItem(items[i]))
+        i = i - 1
+      }
+    }
+    @ast.Block::DefinitionList(items~, meta~) => {
+      write_open_tag(out, "dl", meta, [])
+      out.write_char('\n')
+      stack.push(EmitClose("</dl>\n", None))
+      let mut i = items.length() - 1
+      while i >= 0 {
+        stack.push(EnterDefItem(items[i]))
+        i = i - 1
+      }
+    }
+    @ast.Block::Table(caption~, rows~, meta~) => {
+      write_open_tag(out, "table", meta, [])
+      out.write_char('\n')
+      stack.push(EmitClose("</table>\n", None))
+      let mut i = rows.length() - 1
+      while i >= 0 {
+        stack.push(EnterRow(rows[i]))
+        i = i - 1
+      }
+      if !caption.children.is_empty() {
+        stack.push(EmitClose("</caption>\n", None))
+        push_inlines_rev(stack, caption.children)
+        let cap_open = StringBuilder()
+        write_open_tag(cap_open, "caption", caption.meta, [])
+        out.write_string(cap_open.to_string())
+      }
+    }
+  }
+}
+
+///|
+fn RenderState::emit_inline_default(
+  self : RenderState,
+  out : StringBuilder,
+  stack : Array[RenderWork],
+  inline : @ast.Inline,
+) -> Unit {
+  match inline {
+    @ast.Inline::Str(text~, meta~) =>
+      if meta.attributes is Some(_) || meta.auto_attributes is Some(_) {
+        write_open_tag(out, "span", meta, [])
+        out.write_string(escape_html(text))
+        out.write_string("</span>")
+      } else {
+        out.write_string(escape_html(text))
+      }
+    @ast.Inline::SoftBreak(..) => out.write_char('\n')
+    @ast.Inline::HardBreak(..) => out.write_string("<br>\n")
+    @ast.Inline::NonBreakingSpace(..) => out.write_string("&nbsp;")
+    @ast.Inline::Symb(symbol~, ..) => {
+      out.write_char(':')
+      out.write_string(escape_html(symbol))
+      out.write_char(':')
+    }
+    @ast.Inline::Verbatim(text~, meta~) => {
+      write_open_tag(out, "code", meta, [])
+      out.write_string(escape_html(text))
+      out.write_string("</code>")
+    }
+    @ast.Inline::RawInline(format~, text~, ..) =>
+      if format == "html" {
+        out.write_string(text)
+      }
+    @ast.Inline::InlineMath(text~, meta~) => {
+      write_open_tag(out, "span", meta, [("class", "math inline")])
+      out.write_string("\\(")
+      out.write_string(escape_html(text))
+      out.write_string("\\)</span>")
+    }
+    @ast.Inline::DisplayMath(text~, meta~) => {
+      write_open_tag(out, "span", meta, [("class", "math display")])
+      out.write_string("\\[")
+      out.write_string(escape_html(text))
+      out.write_string("\\]</span>")
+    }
+    @ast.Inline::Url(text~, meta~) => {
+      write_open_tag(out, "a", meta, [("href", text)])
+      out.write_string(escape_html(text))
+      out.write_string("</a>")
+    }
+    @ast.Inline::Email(text~, meta~) => {
+      write_open_tag(out, "a", meta, [("href", "mailto:" + text)])
+      out.write_string(escape_html(text))
+      out.write_string("</a>")
+    }
+    @ast.Inline::SmartPunctuation(punct_type~, ..) =>
+      match punct_type {
+        @ast.SmartPunctType::RightSingleQuote => out.write_string("\u{2019}")
+        @ast.SmartPunctType::LeftSingleQuote => out.write_string("\u{2018}")
+        @ast.SmartPunctType::RightDoubleQuote => out.write_string("\u{201D}")
+        @ast.SmartPunctType::LeftDoubleQuote => out.write_string("\u{201C}")
+        @ast.SmartPunctType::Ellipses => out.write_string("\u{2026}")
+        @ast.SmartPunctType::EmDash => out.write_string("\u{2014}")
+        @ast.SmartPunctType::EnDash => out.write_string("\u{2013}")
+      }
+    @ast.Inline::DoubleQuoted(children~, ..) => {
+      out.write_string("\u{201C}")
+      stack.push(EmitClose("\u{201D}", None))
+      push_inlines_rev(stack, children)
+    }
+    @ast.Inline::SingleQuoted(children~, ..) => {
+      out.write_string("\u{2018}")
+      stack.push(EmitClose("\u{2019}", None))
+      push_inlines_rev(stack, children)
+    }
+    @ast.Inline::Emph(children~, meta~) => {
+      write_open_tag(out, "em", meta, [])
+      stack.push(EmitClose("</em>", None))
+      push_inlines_rev(stack, children)
+    }
+    @ast.Inline::Strong(children~, meta~) => {
+      write_open_tag(out, "strong", meta, [])
+      stack.push(EmitClose("</strong>", None))
+      push_inlines_rev(stack, children)
+    }
+    @ast.Inline::Span(children~, meta~) => {
+      write_open_tag(out, "span", meta, [])
+      stack.push(EmitClose("</span>", None))
+      push_inlines_rev(stack, children)
+    }
+    @ast.Inline::Mark(children~, meta~) => {
+      write_open_tag(out, "mark", meta, [])
+      stack.push(EmitClose("</mark>", None))
+      push_inlines_rev(stack, children)
+    }
+    @ast.Inline::Insert(children~, meta~) => {
+      write_open_tag(out, "ins", meta, [])
+      stack.push(EmitClose("</ins>", None))
+      push_inlines_rev(stack, children)
+    }
+    @ast.Inline::Delete(children~, meta~) => {
+      write_open_tag(out, "del", meta, [])
+      stack.push(EmitClose("</del>", None))
+      push_inlines_rev(stack, children)
+    }
+    @ast.Inline::Superscript(children~, meta~) => {
+      write_open_tag(out, "sup", meta, [])
+      stack.push(EmitClose("</sup>", None))
+      push_inlines_rev(stack, children)
+    }
+    @ast.Inline::Subscript(children~, meta~) => {
+      write_open_tag(out, "sub", meta, [])
+      stack.push(EmitClose("</sub>", None))
+      push_inlines_rev(stack, children)
+    }
+    @ast.Inline::FootnoteReference(text=label, meta~) => {
+      let index = match self.footnote_index.get(label) {
+        Some(idx) => idx
+        None => {
+          let idx = self.next_footnote_index
+          self.footnote_index[label] = idx
+          self.ordered_footnote_labels.push(label)
+          self.next_footnote_index = self.next_footnote_index + 1
+          idx
+        }
+      }
+      let extra : Array[(String, String)] = []
+      if self.fnref_id_emitted.get(label) != Some(true) {
+        extra.push(("id", "fnref\{index}"))
+        self.fnref_id_emitted[label] = true
+      }
+      extra.push(("href", "#fn\{index}"))
+      extra.push(("role", "doc-noteref"))
+      write_open_tag(out, "a", meta, extra)
+      out.write_string("<sup>\{index}</sup></a>")
+    }
+    @ast.Inline::Link(destination~, reference~, children~, meta~) => {
+      let extra = self.resolve_link_or_image_attrs(
+        false, destination, reference, children, meta,
+      )
+      write_open_tag(out, "a", meta, extra)
+      stack.push(EmitClose("</a>", None))
+      push_inlines_rev(stack, children)
+    }
+    @ast.Inline::Image(destination~, reference~, children~, meta~) => {
+      let extra = self.resolve_link_or_image_attrs(
+        true, destination, reference, children, meta,
+      )
+      write_open_tag(out, "img", meta, extra)
+    }
+  }
+}
+
+///|
+fn RenderState::run_work_stack(
+  self : RenderState,
+  stack : Array[RenderWork],
+) -> String {
+  let out = StringBuilder()
   while stack.pop() is Some(work) {
     match work {
       EmitClose(close_str, restore_tight) => {
@@ -295,291 +807,30 @@ fn RenderState::render_blocks_to_string(
         push_inlines_rev(stack, cell.children)
       }
       EnterBlock(block) =>
-        match block {
-          @ast.Block::Para(children~, meta~) =>
-            if self.tight {
-              stack.push(EmitClose("\n", None))
-              push_inlines_rev(stack, children)
-            } else {
-              write_open_tag(out, "p", meta, [])
-              stack.push(EmitClose("</p>\n", None))
-              push_inlines_rev(stack, children)
-            }
-          @ast.Block::BlockQuote(children~, meta~) => {
-            let old_t = self.tight
-            self.tight = false
-            write_open_tag(out, "blockquote", meta, [])
-            out.write_char('\n')
-            stack.push(EmitClose("</blockquote>\n", Some(old_t)))
-            push_blocks_rev(stack, children)
-          }
-          @ast.Block::Div(children~, meta~) => {
-            let old_t = self.tight
-            self.tight = false
-            write_open_tag(out, "div", meta, [])
-            out.write_char('\n')
-            stack.push(EmitClose("</div>\n", Some(old_t)))
-            push_blocks_rev(stack, children)
-          }
-          @ast.Block::Section(children~, meta~) => {
-            write_open_tag(out, "section", meta, [])
-            out.write_char('\n')
-            stack.push(EmitClose("</section>\n", None))
-            push_blocks_rev(stack, children)
-          }
-          @ast.Block::Heading(level~, children~, meta~) => {
-            let tag = "h\{level}"
-            write_open_tag(out, tag, meta, [])
-            stack.push(EmitClose("</\{tag}>\n", None))
-            push_inlines_rev(stack, children)
-          }
-          @ast.Block::ThematicBreak(meta~) => {
-            write_open_tag(out, "hr", meta, [])
-            out.write_char('\n')
-          }
-          @ast.Block::CodeBlock(lang~, text~, meta~) => {
-            write_open_tag(out, "pre", meta, [])
-            out.write_string("<code")
-            match lang {
-              Some(l) if !l.is_empty() => {
-                out.write_string(" class=\"language-")
-                out.write_string(escape_attr(l))
-                out.write_char('"')
-              }
-              _ => ()
-            }
-            out.write_char('>')
-            out.write_string(escape_html(text))
-            out.write_string("</code></pre>\n")
-          }
-          @ast.Block::RawBlock(format~, text~, ..) =>
-            if format == "html" {
-              out.write_string(text)
-            }
-          @ast.Block::BulletList(tight~, items~, meta~, ..) => {
-            let old_t = self.tight
-            self.tight = tight
-            write_open_tag(out, "ul", meta, [])
-            out.write_char('\n')
-            stack.push(EmitClose("</ul>\n", Some(old_t)))
-            let mut i = items.length() - 1
-            while i >= 0 {
-              stack.push(EnterListItem(items[i]))
-              i = i - 1
-            }
-          }
-          @ast.Block::TaskList(tight~, items~, meta~) => {
-            let old_t = self.tight
-            self.tight = tight
-            write_open_tag(out, "ul", meta, [("class", "task-list")])
-            out.write_char('\n')
-            stack.push(EmitClose("</ul>\n", Some(old_t)))
-            let mut i = items.length() - 1
-            while i >= 0 {
-              stack.push(EnterTaskItem(items[i]))
-              i = i - 1
-            }
-          }
-          @ast.Block::OrderedList(style~, tight~, start~, items~, meta~) => {
-            let old_t = self.tight
-            self.tight = tight
-            let extra : Array[(String, String)] = []
-            match start {
-              Some(st) if st != 1 => extra.push(("start", st.to_string()))
-              _ => ()
-            }
-            if !style.contains("1") {
-              extra.push(("type", strip_list_delims(style)))
-            }
-            write_open_tag(out, "ol", meta, extra)
-            out.write_char('\n')
-            stack.push(EmitClose("</ol>\n", Some(old_t)))
-            let mut i = items.length() - 1
-            while i >= 0 {
-              stack.push(EnterListItem(items[i]))
-              i = i - 1
-            }
-          }
-          @ast.Block::DefinitionList(items~, meta~) => {
-            write_open_tag(out, "dl", meta, [])
-            out.write_char('\n')
-            stack.push(EmitClose("</dl>\n", None))
-            let mut i = items.length() - 1
-            while i >= 0 {
-              stack.push(EnterDefItem(items[i]))
-              i = i - 1
-            }
-          }
-          @ast.Block::Table(caption~, rows~, meta~) => {
-            write_open_tag(out, "table", meta, [])
-            out.write_char('\n')
-            stack.push(EmitClose("</table>\n", None))
-            let mut i = rows.length() - 1
-            while i >= 0 {
-              stack.push(EnterRow(rows[i]))
-              i = i - 1
-            }
-            if !caption.children.is_empty() {
-              stack.push(EmitClose("</caption>\n", None))
-              push_inlines_rev(stack, caption.children)
-              let cap_open = StringBuilder()
-              write_open_tag(cap_open, "caption", caption.meta, [])
-              out.write_string(cap_open.to_string())
-            }
-          }
+        match self.try_block_override(block) {
+          Some(custom) => out.write_string(custom)
+          None => self.emit_block_default(out, stack, block)
         }
+      EnterBlockDefault(block) => self.emit_block_default(out, stack, block)
       EnterInline(inline) =>
-        match inline {
-          @ast.Inline::Str(text~, meta~) =>
-            if meta.attributes is Some(_) || meta.auto_attributes is Some(_) {
-              write_open_tag(out, "span", meta, [])
-              out.write_string(escape_html(text))
-              out.write_string("</span>")
-            } else {
-              out.write_string(escape_html(text))
-            }
-          @ast.Inline::SoftBreak(..) => out.write_char('\n')
-          @ast.Inline::HardBreak(..) => out.write_string("<br>\n")
-          @ast.Inline::NonBreakingSpace(..) => out.write_string("&nbsp;")
-          @ast.Inline::Symb(symbol~, ..) => {
-            out.write_char(':')
-            out.write_string(escape_html(symbol))
-            out.write_char(':')
-          }
-          @ast.Inline::Verbatim(text~, meta~) => {
-            write_open_tag(out, "code", meta, [])
-            out.write_string(escape_html(text))
-            out.write_string("</code>")
-          }
-          @ast.Inline::RawInline(format~, text~, ..) =>
-            if format == "html" {
-              out.write_string(text)
-            }
-          @ast.Inline::InlineMath(text~, meta~) => {
-            write_open_tag(out, "span", meta, [("class", "math inline")])
-            out.write_string("\\(")
-            out.write_string(escape_html(text))
-            out.write_string("\\)</span>")
-          }
-          @ast.Inline::DisplayMath(text~, meta~) => {
-            write_open_tag(out, "span", meta, [("class", "math display")])
-            out.write_string("\\[")
-            out.write_string(escape_html(text))
-            out.write_string("\\]</span>")
-          }
-          @ast.Inline::Url(text~, meta~) => {
-            write_open_tag(out, "a", meta, [("href", text)])
-            out.write_string(escape_html(text))
-            out.write_string("</a>")
-          }
-          @ast.Inline::Email(text~, meta~) => {
-            write_open_tag(out, "a", meta, [("href", "mailto:" + text)])
-            out.write_string(escape_html(text))
-            out.write_string("</a>")
-          }
-          @ast.Inline::SmartPunctuation(punct_type~, ..) =>
-            match punct_type {
-              @ast.SmartPunctType::RightSingleQuote =>
-                out.write_string("\u{2019}")
-              @ast.SmartPunctType::LeftSingleQuote =>
-                out.write_string("\u{2018}")
-              @ast.SmartPunctType::RightDoubleQuote =>
-                out.write_string("\u{201D}")
-              @ast.SmartPunctType::LeftDoubleQuote =>
-                out.write_string("\u{201C}")
-              @ast.SmartPunctType::Ellipses => out.write_string("\u{2026}")
-              @ast.SmartPunctType::EmDash => out.write_string("\u{2014}")
-              @ast.SmartPunctType::EnDash => out.write_string("\u{2013}")
-            }
-          @ast.Inline::DoubleQuoted(children~, ..) => {
-            out.write_string("\u{201C}")
-            stack.push(EmitClose("\u{201D}", None))
-            push_inlines_rev(stack, children)
-          }
-          @ast.Inline::SingleQuoted(children~, ..) => {
-            out.write_string("\u{2018}")
-            stack.push(EmitClose("\u{2019}", None))
-            push_inlines_rev(stack, children)
-          }
-          @ast.Inline::Emph(children~, meta~) => {
-            write_open_tag(out, "em", meta, [])
-            stack.push(EmitClose("</em>", None))
-            push_inlines_rev(stack, children)
-          }
-          @ast.Inline::Strong(children~, meta~) => {
-            write_open_tag(out, "strong", meta, [])
-            stack.push(EmitClose("</strong>", None))
-            push_inlines_rev(stack, children)
-          }
-          @ast.Inline::Span(children~, meta~) => {
-            write_open_tag(out, "span", meta, [])
-            stack.push(EmitClose("</span>", None))
-            push_inlines_rev(stack, children)
-          }
-          @ast.Inline::Mark(children~, meta~) => {
-            write_open_tag(out, "mark", meta, [])
-            stack.push(EmitClose("</mark>", None))
-            push_inlines_rev(stack, children)
-          }
-          @ast.Inline::Insert(children~, meta~) => {
-            write_open_tag(out, "ins", meta, [])
-            stack.push(EmitClose("</ins>", None))
-            push_inlines_rev(stack, children)
-          }
-          @ast.Inline::Delete(children~, meta~) => {
-            write_open_tag(out, "del", meta, [])
-            stack.push(EmitClose("</del>", None))
-            push_inlines_rev(stack, children)
-          }
-          @ast.Inline::Superscript(children~, meta~) => {
-            write_open_tag(out, "sup", meta, [])
-            stack.push(EmitClose("</sup>", None))
-            push_inlines_rev(stack, children)
-          }
-          @ast.Inline::Subscript(children~, meta~) => {
-            write_open_tag(out, "sub", meta, [])
-            stack.push(EmitClose("</sub>", None))
-            push_inlines_rev(stack, children)
-          }
-          @ast.Inline::FootnoteReference(text=label, meta~) => {
-            let index = match self.footnote_index.get(label) {
-              Some(idx) => idx
-              None => {
-                let idx = self.next_footnote_index
-                self.footnote_index[label] = idx
-                self.ordered_footnote_labels.push(label)
-                self.next_footnote_index = self.next_footnote_index + 1
-                idx
-              }
-            }
-            let extra : Array[(String, String)] = []
-            if self.fnref_id_emitted.get(label) != Some(true) {
-              extra.push(("id", "fnref\{index}"))
-              self.fnref_id_emitted[label] = true
-            }
-            extra.push(("href", "#fn\{index}"))
-            extra.push(("role", "doc-noteref"))
-            write_open_tag(out, "a", meta, extra)
-            out.write_string("<sup>\{index}</sup></a>")
-          }
-          @ast.Inline::Link(destination~, reference~, children~, meta~) => {
-            let extra = self.resolve_link_or_image_attrs(
-              false, destination, reference, children, meta,
-            )
-            write_open_tag(out, "a", meta, extra)
-            stack.push(EmitClose("</a>", None))
-            push_inlines_rev(stack, children)
-          }
-          @ast.Inline::Image(destination~, reference~, children~, meta~) => {
-            let extra = self.resolve_link_or_image_attrs(
-              true, destination, reference, children, meta,
-            )
-            write_open_tag(out, "img", meta, extra)
-          }
+        match self.try_inline_override(inline) {
+          Some(custom) => out.write_string(custom)
+          None => self.emit_inline_default(out, stack, inline)
         }
+      EnterInlineDefault(inline) => self.emit_inline_default(out, stack, inline)
     }
   }
   out.to_string()
+}
+
+///|
+fn RenderState::render_blocks_to_string(
+  self : RenderState,
+  blocks : Array[@ast.Block],
+) -> String {
+  let stack : Array[RenderWork] = []
+  push_blocks_rev(stack, blocks)
+  self.run_work_stack(stack)
 }
 
 ///|
@@ -662,37 +913,25 @@ fn RenderState::resolve_link_or_image_attrs(
 }
 
 ///|
-/// Renders a parsed Djot `Doc` to HTML5 matching upstream `renderHTML`.
-/// Uses an explicit iterative work stack so arbitrarily deep nesting (20,000+ levels) cannot overflow the call stack.
-pub fn render_html(
+fn RenderState::render_doc_body_and_endnotes(
+  self : RenderState,
   doc : @ast.Doc,
-  options~ : HTMLRenderOptions = HTMLRenderOptions::default(),
 ) -> String {
-  let state : RenderState = {
-    warn: options.warn,
-    tight: false,
-    footnote_index: Map([]),
-    ordered_footnote_labels: [],
-    next_footnote_index: 1,
-    fnref_id_emitted: Map([]),
-    references: doc.references,
-    auto_references: doc.auto_references,
-  }
-  let body = state.render_blocks_to_string(doc.children)
-  if state.next_footnote_index <= 1 {
+  let body = self.render_blocks_to_string(doc.children)
+  if self.next_footnote_index <= 1 {
     return body
   }
 
   let rendered_notes : Array[String] = []
   let mut idx = 0
-  while idx < state.ordered_footnote_labels.length() {
-    let label = state.ordered_footnote_labels[idx]
+  while idx < self.ordered_footnote_labels.length() {
+    let label = self.ordered_footnote_labels[idx]
     let note_html = match doc.footnotes.get(label) {
       Some(fn_node) => {
-        let old_t = state.tight
-        state.tight = false
-        let h = state.render_blocks_to_string(fn_node.children)
-        state.tight = old_t
+        let old_t = self.tight
+        self.tight = false
+        let h = self.render_blocks_to_string(fn_node.children)
+        self.tight = old_t
         h
       }
       None => ""
@@ -712,4 +951,38 @@ pub fn render_html(
   }
   out.write_string("</ol>\n</section>\n")
   out.to_string()
+}
+
+///|
+/// Renders a parsed Djot `Doc` to HTML5 matching upstream `renderHTML`,
+/// with optional per-node or per-tag custom `overrides`.
+/// Uses an explicit iterative work stack so arbitrarily deep nesting (20,000+ levels) cannot overflow the call stack.
+pub fn render_html(
+  doc : @ast.Doc,
+  options~ : HTMLRenderOptions = HTMLRenderOptions::default(),
+) -> String {
+  let ov = options.overrides
+  let state : RenderState = {
+    warn: options.warn,
+    overrides: ov,
+    has_block_override: ov.block is Some(_) || !ov.block_tags.is_empty(),
+    has_inline_override: ov.inline is Some(_) || !ov.inline_tags.is_empty(),
+    tight: false,
+    footnote_index: Map([]),
+    ordered_footnote_labels: [],
+    next_footnote_index: 1,
+    fnref_id_emitted: Map([]),
+    references: doc.references,
+    auto_references: doc.auto_references,
+  }
+  match ov.doc {
+    Some(doc_hook) => {
+      let ctx : HTMLRenderContext = { state, }
+      match doc_hook(doc, ctx) {
+        Some(custom) => custom
+        None => state.render_doc_body_and_endnotes(doc)
+      }
+    }
+    None => state.render_doc_body_and_endnotes(doc)
+  }
 }

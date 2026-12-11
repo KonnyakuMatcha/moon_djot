@@ -6,16 +6,46 @@ import {
 }
 
 // Values
+pub fn escape_attr(String) -> String
+
+pub fn escape_html(String) -> String
+
 pub fn render_html(@ast.Doc, options? : HTMLRenderOptions) -> String
 
 // Errors
 
 // Types and methods
+pub(all) struct HTMLOverrides {
+  doc : ((@ast.Doc, HTMLRenderContext) -> String?)?
+  block : ((@ast.Block, HTMLRenderContext) -> String?)?
+  inline : ((@ast.Inline, HTMLRenderContext) -> String?)?
+  block_tags : Map[String, (@ast.Block, HTMLRenderContext) -> String]
+  inline_tags : Map[String, (@ast.Inline, HTMLRenderContext) -> String]
+}
+pub fn HTMLOverrides::new(doc? : (@ast.Doc, HTMLRenderContext) -> String?, block? : (@ast.Block, HTMLRenderContext) -> String?, inline? : (@ast.Inline, HTMLRenderContext) -> String?, block_tags? : Map[String, (@ast.Block, HTMLRenderContext) -> String], inline_tags? : Map[String, (@ast.Inline, HTMLRenderContext) -> String]) -> Self
+pub fn HTMLOverrides::none() -> Self
+
+pub struct HTMLRenderContext {
+  // private fields
+}
+pub fn HTMLRenderContext::emit_warning(Self, @ast.Warning) -> Unit
+pub fn HTMLRenderContext::escape(Self, String) -> String
+pub fn HTMLRenderContext::escape_attribute(Self, String) -> String
+pub fn HTMLRenderContext::is_tight(Self) -> Bool
+pub fn HTMLRenderContext::render_block_default(Self, @ast.Block) -> String
+pub fn HTMLRenderContext::render_blocks(Self, Array[@ast.Block]) -> String
+pub fn HTMLRenderContext::render_doc_default(Self, @ast.Doc) -> String
+pub fn HTMLRenderContext::render_inline_default(Self, @ast.Inline) -> String
+pub fn HTMLRenderContext::render_inlines(Self, Array[@ast.Inline]) -> String
+pub fn HTMLRenderContext::render_open_tag(Self, String, @ast.NodeMeta, extra_attrs? : Array[(String, String)]) -> String
+pub fn HTMLRenderContext::resolve_link_or_image_attrs(Self, Bool, String?, String?, Array[@ast.Inline], @ast.NodeMeta) -> Array[(String, String)]
+
 pub(all) struct HTMLRenderOptions {
   warn : (@ast.Warning) -> Unit
+  overrides : HTMLOverrides
 }
 pub fn HTMLRenderOptions::default() -> Self
-pub fn HTMLRenderOptions::new(warn? : (@ast.Warning) -> Unit) -> Self
+pub fn HTMLRenderOptions::new(warn? : (@ast.Warning) -> Unit, overrides? : HTMLOverrides) -> Self
 
 // Type aliases
 

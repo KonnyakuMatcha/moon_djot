@@ -11,3 +11,18 @@ test "facade end-to-end conversion pipeline" {
   let ev_text = @moon_djot.render_events(@moon_djot.parse_events("hi"))
   assert_true(ev_text.contains("annot: \"+para\""))
 }
+
+///|
+test "facade to_html with custom HTMLOverrides" {
+  let overrides = @html.HTMLOverrides::new(inline=fn(node, ctx) {
+    match node {
+      @ast.Inline::Mark(children~, ..) =>
+        Some("<mark class=\"hl\">" + ctx.render_inlines(children) + "</mark>")
+      _ => None
+    }
+  })
+  assert_eq(
+    @moon_djot.to_html("Hello {=MoonBit=}!", overrides~),
+    "<p>Hello <mark class=\"hl\">MoonBit</mark>!</p>\n",
+  )
+}
