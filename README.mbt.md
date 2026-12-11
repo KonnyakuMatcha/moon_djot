@@ -9,7 +9,7 @@
 验证工具链：`moonc v1.0.0-rc2+ca74ebe6d`（`moon 0.1.20261207`）。
 
 ```sh
-moon add KonnyakuMatcha/moon_djot
+moon add KonnyakuMatcha/moon_djot@0.2.0
 ```
 
 在 `moon.pkg` 中按需导入：
@@ -137,7 +137,7 @@ moon run examples/pandoc_bridge --target wasm-gc # 自定义符号展开与 Pand
 | AST 节点过滤 | `apply_filter`、`apply_filters` |
 | Pandoc JSON v1.23 互转 | `to_pandoc`、`to_pandoc_json`、`from_pandoc`、`from_pandoc_json` |
 
-完整接口定义见 [pkg.generated.mbti](pkg.generated.mbti)，解析阶段说明见 [ARCHITECTURE.md](ARCHITECTURE.md)。
+完整接口定义见 [pkg.generated.mbti](pkg.generated.mbti)，解析阶段说明见 [ARCHITECTURE.md](ARCHITECTURE.md)，版本变更记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 ```text
 moon_djot/
