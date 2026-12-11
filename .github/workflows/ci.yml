@@ -53,6 +53,10 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Fetch Registry Index
+        shell: bash
+        run: moon update
+
       - name: Check (all targets, deny warnings)
         shell: bash
         run: moon check --target all --deny-warn
@@ -85,6 +89,15 @@ jobs:
         shell: bash
         run: |
           moon run cmd/main --target wasm-gc --deny-warn -- --demo
+          moon run cmd/main --target wasm-gc --deny-warn -- examples/overview.dj -o ci_overview.html
+          grep -q '<section id="overview">' ci_overview.html
+          moon run cmd/main --target wasm-gc --deny-warn -- --lint examples/overview.dj
+          moon run cmd/main --target js --deny-warn -- --lint examples/overview.dj
+          if moon run cmd/main --target wasm-gc --deny-warn -- --lint -e "{.orphan} bad" >/dev/null 2>&1; then
+            echo "Expected non-zero exit status on lint warning"
+            exit 1
+          fi
+          rm -f ci_overview.html
           moon run examples/ssg_outline --target wasm-gc --deny-warn
           moon run examples/lint_format --target wasm-gc --deny-warn
           moon run examples/pandoc_bridge --target wasm-gc --deny-warn

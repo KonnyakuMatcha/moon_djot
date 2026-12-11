@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "KonnyakuMatcha/moon_djot/cmd/main"
+package "KonnyakuMatcha/moon_djot_cli/main"
 
 // Values
 

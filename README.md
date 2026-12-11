@@ -63,14 +63,14 @@ test "basic usage" {
 }
 ```
 
-命令行转换工具 `cmd/main` 支持 `--to html|astpretty|ast|events|djot|pandoc` 与 `--from djot|pandoc`：
+命令行工具 `cmd/main`（独立工作区模块 `cmd/`，不影响核心库零外部依赖）支持文件转换、目录批处理、格式检查与语法/断链 Lint：
 
 ```sh
-moon run cmd/main -- --demo
-moon run cmd/main -- -t html -e "# Hello\n\n*Djot* in MoonBit."
-moon run cmd/main -- -t astpretty -p -e " - a\n - b\n"
+moon run cmd/main -- examples/overview.dj -o overview.html
+moon run cmd/main -- --out-dir dist -t html examples/overview.dj
+moon run cmd/main -- --check -w 72 examples/overview.dj
+moon run cmd/main -- --lint examples/overview.dj
 moon run cmd/main -- -t pandoc --compact -e "Hello $`x^2`!"
-moon run cmd/main -- -t djot -w 40 -e "A long paragraph that will be wrapped cleanly at column forty."
 ```
 
 ## 输出对照
@@ -150,13 +150,13 @@ moon_djot/
   renderer/   # 带列宽折行的 Djot 格式化器
   filter/     # 非递归 AST 过滤器
   pandoc/     # Pandoc JSON AST v1.23 导入与导出
-  cmd/main/   # 命令行工具
+  cmd/main/   # 独立 CLI 工作区模块（本地文件读写、--out-dir、--check/--write、--lint）
   examples/   # 三个下游示例包
 ```
 
 ## 与原版差异及限制
 
-- 仅处理内存 `String` 转换，不包含文件读写或网络请求。
+- 核心库（`KonnyakuMatcha/moon_djot`）仅处理内存 `String` 转换、零第三方依赖；本地文件读写与批量转换由独立工作区模块 `cmd/` 提供。
 - 与上游 `djot.js` 一致，`render_html` 原样输出 `=html` 原始片段与链接目标，不做 XSS 清洗；外部不可信输入需配合 `Filter` 或下游 HTML 清洗工具过滤。
 - 不支持动态加载外部 `.js` 过滤脚本，改为使用编译期类型化的 `@filter.Filter` 与 `@html.HTMLOverrides`。
 - Pandoc `1.23` 互转中：`{=高亮=}` 导出为 `Span.mark`、导回为 `[高亮]{.mark}`；`Underline` 导入为 `[...]{.underline}`；含多块级内容的复杂 Pandoc 表格单元格导入管道表格时降级为 `((content omitted))`。
