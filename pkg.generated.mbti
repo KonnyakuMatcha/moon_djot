@@ -4,6 +4,7 @@ package "KonnyakuMatcha/moon_djot"
 import {
   "KonnyakuMatcha/moon_djot/ast",
   "KonnyakuMatcha/moon_djot/filter",
+  "KonnyakuMatcha/moon_djot/html",
   "moonbitlang/core/json",
 }
 
@@ -30,9 +31,9 @@ pub fn render_djot(@ast.Doc, wrap_width? : Int32) -> String
 
 pub fn render_events(Array[@ast.Event]) -> String
 
-pub fn render_html(@ast.Doc, warn? : (@ast.Warning) -> Unit) -> String
+pub fn render_html(@ast.Doc, overrides? : @html.HTMLOverrides, warn? : (@ast.Warning) -> Unit) -> String
 
-pub fn to_html(String, source_positions? : Bool, warn? : (@ast.Warning) -> Unit) -> String
+pub fn to_html(String, source_positions? : Bool, overrides? : @html.HTMLOverrides, warn? : (@ast.Warning) -> Unit) -> String
 
 pub fn to_pandoc(@ast.Doc, warn? : (@ast.Warning) -> Unit) -> @json.Json
 

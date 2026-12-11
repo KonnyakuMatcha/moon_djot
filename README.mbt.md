@@ -132,7 +132,7 @@ moon run examples/pandoc_bridge --target wasm-gc # 自定义符号展开与 Pand
 | --- | --- |
 | 事件流扫描 | `parse_events`、`render_events` |
 | 构建 AST | `parse`、`parse_from_events` |
-| HTML5 渲染 | `render_html`、`to_html` |
+| HTML5 渲染与节点覆盖 | `render_html`、`to_html`、`@html.HTMLOverrides` |
 | AST 导出与格式化 | `render_ast`、`render_ast_json`、`render_djot` |
 | AST 节点过滤 | `apply_filter`、`apply_filters` |
 | Pandoc JSON v1.23 互转 | `to_pandoc`、`to_pandoc_json`、`from_pandoc`、`from_pandoc_json` |
@@ -146,7 +146,7 @@ moon_djot/
   inline/     # 无回溯行内解析器
   block/      # 流式块级事件解析器
   parser/     # 事件流归约为 AST、章节折叠与 AST 序列化
-  html/       # 非递归 HTML5 渲染器
+  html/       # 非递归 HTML5 渲染器与自定义节点覆盖（HTMLOverrides）
   renderer/   # 带列宽折行的 Djot 格式化器
   filter/     # 非递归 AST 过滤器
   pandoc/     # Pandoc JSON AST v1.23 导入与导出
@@ -158,7 +158,7 @@ moon_djot/
 
 - 仅处理内存 `String` 转换，不包含文件读写或网络请求。
 - 与上游 `djot.js` 一致，`render_html` 原样输出 `=html` 原始片段与链接目标，不做 XSS 清洗；外部不可信输入需配合 `Filter` 或下游 HTML 清洗工具过滤。
-- 不支持动态加载外部 `.js` 过滤脚本，改为使用类型化的 `@filter.Filter`；`render_html` 暂未暴露按标签覆盖的 `overrides` 回调表。
+- 不支持动态加载外部 `.js` 过滤脚本，改为使用编译期类型化的 `@filter.Filter` 与 `@html.HTMLOverrides`。
 - Pandoc `1.23` 互转中：`{=高亮=}` 导出为 `Span.mark`、导回为 `[高亮]{.mark}`；`Underline` 导入为 `[...]{.underline}`；含多块级内容的复杂 Pandoc 表格单元格导入管道表格时降级为 `((content omitted))`。
 
 ## 测试

@@ -1,0 +1,14 @@
+# Changelog
+
+## [Unreleased]
+
+- `html`: 新增 `HTMLOverrides` 与 `HTMLRenderContext`，对齐上游 `HTMLRenderOptions.overrides`，同时支持按 `Doc` / `Block` / `Inline` 模式匹配回调与按 AST 标签名（`block_tags` / `inline_tags`）覆盖渲染；回调内通过 `render_blocks`、`render_inlines`、`render_block_default`、`render_inline_default` 与主渲染器共享松紧列表状态、链接引用表和尾注编号，并公开 `escape_html` 与 `escape_attr`。
+- 根包 `render_html` 与 `to_html` 增加可选 `overrides~` 参数，保持原有调用签名兼容。
+- `examples/ssg_outline`: 增加基于 `HTMLOverrides` 将 `::: tip` 围栏块自定义渲染为 `<aside class="callout tip" role="note">` 的示例与断言。
+
+## [0.1.0] - 2026-12-10
+
+- 实现对标 `jgm/djot.js` `v0.3.2` 的两阶段无回溯事件解析器（`attr`、`inline`、`block`）与强类型 `Doc` AST 构建器（`parser`）。
+- 实现显式栈迭代 HTML5 渲染器（`html`）、支持列宽折行的 Djot 格式化器（`renderer`）、非递归 AST 过滤器（`filter`）及 Pandoc JSON AST `v1.23` 双向转换器（`pandoc`）。
+- 提供 `cmd/main` 命令行转换工具与三个公开接口示例包（`ssg_outline`、`lint_format`、`pandoc_bridge`）。
+- 纳入上游 25 个 `.test` 文件全部 317 条规范测试、20 组反回溯深层嵌套测试与 Unicode 代理对测试，支持 `wasm-gc`、`wasm`、`js`、`native` 四后端。

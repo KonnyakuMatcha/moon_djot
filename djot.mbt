@@ -64,12 +64,17 @@ pub fn parse_from_events(
 }
 
 ///|
-/// Renders a parsed `Doc` AST to HTML5 matching upstream `renderHTML`.
+/// Renders a parsed `Doc` AST to HTML5 matching upstream `renderHTML`,
+/// with optional custom node or tag `overrides`.
 pub fn render_html(
   doc : @ast.Doc,
+  overrides~ : @html.HTMLOverrides = @html.HTMLOverrides::none(),
   warn~ : (@ast.Warning) -> Unit = fn(_w) { () },
 ) -> String {
-  @html.render_html(doc, options=@html.HTMLRenderOptions::new(warn~))
+  @html.render_html(
+    doc,
+    options=@html.HTMLRenderOptions::new(warn~, overrides~),
+  )
 }
 
 ///|
@@ -77,10 +82,11 @@ pub fn render_html(
 pub fn to_html(
   input : String,
   source_positions~ : Bool = false,
+  overrides~ : @html.HTMLOverrides = @html.HTMLOverrides::none(),
   warn~ : (@ast.Warning) -> Unit = fn(_w) { () },
 ) -> String {
   let doc = parse(input, source_positions~, warn~)
-  render_html(doc, warn~)
+  render_html(doc, overrides~, warn~)
 }
 
 ///|
