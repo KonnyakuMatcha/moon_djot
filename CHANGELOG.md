@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.2.0] - 2026-12-11
 
 - `cmd`: 通过 `moon.work` 将命令行工具拆分为独立模块 `KonnyakuMatcha/moon_djot_cli`（核心库保持零第三方依赖），接入 `moonbitlang/x/fs` 与 `@env.exit`，跨四后端支持本地文件读取、`-o/--output` 写出、`--out-dir` 批量目录转换、`--check`/`--write` 格式化检查与原地重写，以及 `--lint`/`--strict` 告警非零退出码（新增 5 组 CLI 白盒集成测试）。
 - `html`: 新增 `HTMLOverrides` 与 `HTMLRenderContext`，对齐上游 `HTMLRenderOptions.overrides`，同时支持按 `Doc` / `Block` / `Inline` 模式匹配回调与按 AST 标签名（`block_tags` / `inline_tags`）覆盖渲染；回调内通过 `render_blocks`、`render_inlines`、`render_block_default`、`render_inline_default` 与主渲染器共享松紧列表状态、链接引用表和尾注编号，并公开 `escape_html` 与 `escape_attr`。
