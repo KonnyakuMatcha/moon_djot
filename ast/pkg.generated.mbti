@@ -8,6 +8,8 @@ import {
 // Values
 pub fn cu_at(String, Int32) -> Int32
 
+pub fn extract_toc(Doc) -> Array[TocEntry]
+
 pub fn inlines_to_plain_text(Array[Inline]) -> String
 
 pub fn is_unicode_space(Int32) -> Bool
@@ -227,6 +229,15 @@ pub(all) struct Term {
   children : Array[Inline]
   meta : NodeMeta
 }
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TocEntry {
+  level : Int32
+  id : String
+  text : String
+  pos : Pos?
+}
+pub fn TocEntry::new(Int32, String, String, pos? : Pos?) -> Self
 
 #derive(Eq, @debug.Debug)
 pub(all) struct Warning {

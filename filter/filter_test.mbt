@@ -158,3 +158,45 @@ test "filter spec: stateful enter/exit, footnote stop, deletion, non-looping" {
   @filter.apply_filter(d_deep, uppercase_filter())
   assert_eq(d_deep.children.length(), 1)
 }
+
+///|
+test "sanitize_doc: strips raw html, on* attributes, obfuscated javascript/data schemes, and bad references" {
+  let untrusted =
+    #|{onclick="alert(1)" #safe-sec style="color: red"}
+    #|# 标题
+    #|
+    #|{style="background:url(javascript:alert(1))" .note}
+    #|恶意片段 `<script>evil()</script>`{=html} 与 [点击](  JaVa	ScRiPt:alert(2) ){ONMOUSEOVER="x()"}
+    #|以及引用链接 [坏引用][bad_ref] 和 [好引用][ok_ref]。
+    #|
+    #|恶意图片 ![x](data:image/svg+xml;base64,PHN2Zz4=) 与合法光栅图 ![ok](data:image/png;base64,AAAA)
+    #|以及自动链接 <javascript:alert(3)>。
+    #|
+    #|```=html
+    #|<iframe srcdoc="<script>alert(4)</script>"></iframe>
+    #|```
+    #|
+    #|[bad_ref]: vbscript:msgbox(1)
+    #|[ok_ref]: https://djot.net
+    #|
+  let doc = @parser.parse(untrusted)
+  @filter.sanitize_doc(
+    doc,
+    options=@filter.SanitizeOptions::new(allow_data_images=true),
+  )
+  let html = @html.render_html(doc)
+  assert_true(!html.contains("<script"))
+  assert_true(!html.contains("<iframe"))
+  assert_true(!html.contains("onclick"))
+  assert_true(!html.contains("ONMOUSEOVER"))
+  assert_true(!html.contains("href=\"javascript:"))
+  assert_true(html.contains("以及自动链接 javascript:alert(3)。"))
+  assert_true(!html.contains("JaVa"))
+  assert_true(!html.contains("vbscript:"))
+  assert_true(!html.contains("image/svg+xml"))
+  assert_true(html.contains("<section id=\"safe-sec\" style=\"color: red\">"))
+  assert_true(html.contains("<span>点击</span>"))
+  assert_true(html.contains("<span>坏引用</span>"))
+  assert_true(html.contains("<a href=\"https://djot.net\">好引用</a>"))
+  assert_true(html.contains("src=\"data:image/png;base64,AAAA\""))
+}
