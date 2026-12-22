@@ -10,6 +10,12 @@ pub fn apply_filter(@ast.Doc, Filter) -> Unit
 
 pub fn apply_filters(@ast.Doc, Array[Filter]) -> Unit
 
+pub fn is_safe_url(String, allow_data_images? : Bool) -> Bool
+
+pub fn sanitize_doc(@ast.Doc, options? : SanitizeOptions) -> Unit
+
+pub fn sanitize_filter(options? : SanitizeOptions, unsafe_refs? : Map[String, Bool]) -> Filter
+
 // Errors
 
 // Types and methods
@@ -30,6 +36,13 @@ pub(all) enum FilterAction[T] {
   Stop
   StopWith(Array[T])
 }
+
+pub(all) struct SanitizeOptions {
+  allow_raw_html : Bool
+  allow_data_images : Bool
+}
+pub fn SanitizeOptions::default() -> Self
+pub fn SanitizeOptions::new(allow_raw_html? : Bool, allow_data_images? : Bool) -> Self
 
 // Type aliases
 

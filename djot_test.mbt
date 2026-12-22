@@ -26,3 +26,37 @@ test "facade to_html with custom HTMLOverrides" {
     "<p>Hello <mark class=\"hl\">MoonBit</mark>!</p>\n",
   )
 }
+
+///|
+test "facade extract_toc, from_ast_json, and sanitize" {
+  let src =
+    #|{#custom-top}
+    #|# 第一章
+    #|
+    #|## 小节 *A*
+    #|
+    #|[安全](https://djot.net) 与 [危险](javascript:void(0)){onclick="bad()"}
+    #|
+  let doc = @moon_djot.parse(src, source_positions=true)
+  let toc = @moon_djot.extract_toc(doc)
+  assert_eq(toc.length(), 2)
+  assert_eq(toc[0].level, 1)
+  assert_eq(toc[0].id, "custom-top")
+  assert_eq(toc[0].text, "第一章")
+  assert_eq(toc[1].level, 2)
+  assert_eq(toc[1].id, "小节-A")
+  assert_eq(toc[1].text, "小节 A")
+
+  let ast_json = @moon_djot.render_ast_json(doc, compact=true)
+  let roundtripped = match @moon_djot.from_ast_json(ast_json) {
+    Ok(d) => d
+    Err(e) => abort(e)
+  }
+  assert_eq(roundtripped, doc)
+
+  @moon_djot.sanitize(roundtripped)
+  let safe_html = @moon_djot.render_html(roundtripped)
+  assert_true(!safe_html.contains("javascript:"))
+  assert_true(!safe_html.contains("onclick"))
+  assert_true(safe_html.contains(">危险</span>"))
+}

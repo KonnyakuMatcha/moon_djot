@@ -72,3 +72,73 @@ test "parser spec: 400-paragraph drain preserves exact source positions" {
     )
   }
 }
+
+///|
+test "parser spec: lossless native Djot JSON AST roundtrip with sourcepos" {
+  let rich_src =
+    #|{#sec-top}
+    #|# Full AST Roundtrip
+    #|
+    #|Text with _emph_, *strong*, {=mark=}, {+ins+}, {-del-}, H~2~O, x^2^,
+    #|`code`, `<b>`{=html}, $`a+b`, $$`c^2`, :smile:, "quotes" -- --- ...,
+    #|<https://djot.net>, <hi@example.com>, [span]{.cls}, [link][ref],
+    #|![img](pic.png), hard\
+    #|break, non\ breaking, and footnote[^n1].
+    #|
+    #|> Quote
+    #|
+    #|***
+    #|
+    #|::: note
+    #|Fenced div
+    #|:::
+    #|
+    #|```mbt
+    #|let x = 1
+    #|```
+    #|
+    #|```=html
+    #|<div>raw</div>
+    #|```
+    #|
+    #|- bullet
+    #|
+    #|2) ordered
+    #|
+    #|- [x] done
+    #|- [ ] todo
+    #|
+    #|: Term
+    #|
+    #|  Definition body
+    #|
+    #|| Col A | Col B |
+    #||:---|---:|
+    #|| 1 | 2 |
+    #|
+    #|^ Table caption
+    #|
+    #|[ref]: https://djot.net
+    #|[^n1]: Footnote body.
+    #|
+  let original = @parser.parse(
+    rich_src,
+    options=@parser.ParseOptions::new(source_positions=true),
+  )
+  let json_compact = @parser.render_ast_json(original, compact=true)
+  let restored = match @parser.from_ast_json(json_compact) {
+    Ok(d) => d
+    Err(e) => abort("from_ast_json failed: " + e)
+  }
+  assert_eq(restored, original)
+  assert_eq(@parser.render_ast(restored), @parser.render_ast(original))
+
+  assert_true(@parser.from_ast_json("{\"tag\":\"para\"}") is Err(_))
+  assert_true(
+    @parser.from_ast_json(
+      "{\"tag\":\"doc\",\"children\":[{\"tag\":\"bogus\"}]}",
+    )
+    is Err(_),
+  )
+  assert_true(@parser.from_ast_json("{broken") is Err(_))
+}

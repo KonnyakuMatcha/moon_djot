@@ -27,9 +27,10 @@ fn usage_text() -> String {
     "", "Options:", "  -e, --input TEXT     Convert inline Djot or Pandoc JSON text",
     "  -o, --output FILE    Write rendered output to FILE instead of stdout", "      --out-dir DIR    Batch-convert each input FILE into DIR/<stem>.<ext>",
     "  -t, --to FORMAT      Target format: html | astpretty | ast | events | djot | pandoc (default: html)",
-    "  -f, --from FORMAT    Source format: djot | pandoc (default: djot)", "  -p, --sourcepos      Include 1-based line:col:offset source positions",
-    "  -w, --width NUMBER   Wrap width for Djot formatting (-1 = compact, 0 = preserve, default: 72)",
-    "      --compact        Emit compact single-line JSON for ast / pandoc", "      --check          Verify input is already formatted as canonical Djot (exit 1 if not)",
+    "  -f, --from FORMAT    Source format: djot | ast | pandoc (default: djot)",
+    "  -p, --sourcepos      Include 1-based line:col:offset source positions", "  -w, --width NUMBER   Wrap width for Djot formatting (-1 = compact, 0 = preserve, default: 72)",
+    "      --compact        Emit compact single-line JSON for ast / pandoc", "      --sanitize       Strip raw HTML, on* attributes, and dangerous URL schemes before output",
+    "      --check          Verify input is already formatted as canonical Djot (exit 1 if not)",
     "      --write          Format input Djot FILE(s) in place", "      --lint           Check input for syntax and broken-reference warnings (exit 1 on warnings)",
     "      --strict         Exit with status 1 if any warning is emitted during conversion",
     "  -q, --quiet          Suppress warning output", "      --demo           Run built-in Djot showcase document",
@@ -164,6 +165,7 @@ fn convert_single_source(
   to_fmt : String,
   source_pos : Bool,
   compact : Bool,
+  sanitize : Bool,
   wrap_width : Int32,
   label : String,
   quiet : Bool,
@@ -201,11 +203,23 @@ fn convert_single_source(
         return Err(1)
       }
     }
+  } else if from_fmt == "ast" {
+    match @moon_djot.from_ast_json(input) {
+      Ok(d) => d
+      Err(err_msg) => {
+        diagnostics.push("error: \{err_msg}")
+        return Err(1)
+      }
+    }
   } else if from_fmt == "djot" {
     @moon_djot.parse(input, source_positions=source_pos, warn=warn_fn)
   } else {
     diagnostics.push("error: unknown --from format '\{from_fmt}'")
     return Err(2)
+  }
+
+  if sanitize {
+    @moon_djot.sanitize(doc)
   }
 
   match to_fmt {
@@ -231,6 +245,7 @@ fn run_cli(
   let mut from_fmt = "djot"
   let mut source_pos = false
   let mut compact = false
+  let mut sanitize_mode = false
   let mut quiet = false
   let mut check_mode = false
   let mut write_mode = false
@@ -258,13 +273,14 @@ fn run_cli(
         return { stdout: usage_text() + "\n", diagnostics: [], status: 0, }
       "-v" | "--version" =>
         return {
-          stdout: "moon_djot 0.2.0 (djot.js \{@moon_djot.version()} spec)\n",
+          stdout: "moon_djot 0.3.0 (djot.js \{@moon_djot.version()} spec)\n",
           diagnostics: [],
           status: 0,
         }
       "--demo" => run_demo = true
       "-p" | "--sourcepos" => source_pos = true
       "--compact" => compact = true
+      "--sanitize" => sanitize_mode = true
       "-q" | "--quiet" => quiet = true
       "--check" => check_mode = true
       "--write" => write_mode = true
@@ -452,6 +468,7 @@ fn run_cli(
     input_files.is_empty() &&
     to_fmt == "html" &&
     !source_pos &&
+    !sanitize_mode &&
     output_file is None {
     let sample = sources[0].1
     let doc = @moon_djot.parse(sample)
@@ -479,6 +496,7 @@ fn run_cli(
             to_fmt,
             source_pos,
             compact,
+            sanitize_mode,
             wrap_width,
             pair.0,
             quiet,
@@ -550,10 +568,19 @@ fn run_cli(
         Err(err_msg) =>
           return { stdout: "", diagnostics: ["error: " + err_msg], status: 1, }
       }
+    } else if from_fmt == "ast" {
+      match @moon_djot.from_ast_json(combined.1) {
+        Ok(d) => d
+        Err(err_msg) =>
+          return { stdout: "", diagnostics: ["error: " + err_msg], status: 1, }
+      }
     } else if from_fmt == "djot" {
       @moon_djot.parse(combined.1, source_positions=source_pos, warn=warn_fn)
     } else {
       return cli_error("unknown --from format: " + from_fmt)
+    }
+    if sanitize_mode {
+      @moon_djot.sanitize(doc)
     }
     match to_fmt {
       "html" => @moon_djot.render_html(doc, warn=warn_fn)

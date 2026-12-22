@@ -1,4 +1,5 @@
 import {
   "KonnyakuMatcha/moon_djot/ast",
   "KonnyakuMatcha/moon_djot/block",
+  "moonbitlang/core/json",
 }

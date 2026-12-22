@@ -1,5 +1,5 @@
 ///|
-/// 下游工作流 1：静态文档站点的目录（TOC）提取、安全协议过滤与自定义 HTML5 节点渲染。
+/// 下游工作流 1：静态文档站点的目录（TOC）提取、内置 XSS 安全清洗与自定义 HTML5 节点渲染。
 /// 仅调用公开接口并对关键输出执行断言。
 fn assert_cond(ok : Bool, msg : String) -> Unit {
   if !ok {
@@ -10,12 +10,12 @@ fn assert_cond(ok : Bool, msg : String) -> Unit {
 ///|
 fn main {
   let source =
-    #|{#guide}
+    #|{#guide onclick="evil()"}
     #|# 快速上手
     #|
     #|欢迎使用 *moon_djot*[^1]。支持行内公式 $`E = mc^2` 与 [外部文档](https://djot.net){.ext}。
     #|
-    #|恶意链接示例：[点击这里](javascript:alert(1)) 会被自定义 Filter 拦截降级。
+    #|恶意片段 `<script>alert(1)</script>`{=html} 与链接 [点击这里](javascript:alert(1)) 会被内置 sanitize 清洗。
     #|
     #|## 安装与编译
     #|
@@ -28,41 +28,11 @@ fn main {
 
   let doc = @djot.parse(source)
 
-  // 1. 提取章节标题目录（level, auto/explicit section id, plain title）
-  let toc : Array[(Int32, String, String)] = []
-  let mut pending_sec_id = ""
-  let toc_collector = @filter.Filter::new(block_enter=fn(b) {
-    match b {
-      @ast.Block::Section(meta~, ..) => {
-        let merged = @ast.merge_auto_and_explicit(
-          meta.auto_attributes,
-          meta.attributes,
-        )
-        pending_sec_id = merged.get("id").unwrap_or("")
-        @filter.Keep
-      }
-      @ast.Block::Heading(level~, children~, ..) => {
-        toc.push((level, pending_sec_id, @ast.inlines_to_plain_text(children)))
-        @filter.Keep
-      }
-      _ => @filter.Keep
-    }
-  })
+  // 1. 直接提取章节标题目录（level, id, plain title）
+  let toc = @djot.extract_toc(doc)
 
-  // 2. 拦截不可信链接（禁止 javascript: 等危险伪协议）
-  let safe_link_filter = @filter.Filter::new(inline_exit=fn(i) {
-    match i {
-      @ast.Inline::Link(children~, destination=Some(dest), meta~, ..) =>
-        if dest.has_prefix("javascript:") {
-          @filter.Replace(@ast.Inline::Span(children~, meta~))
-        } else {
-          @filter.Keep
-        }
-      _ => @filter.Keep
-    }
-  })
-
-  @djot.apply_filters(doc, [toc_collector, safe_link_filter])
+  // 2. 内置 HTML/XSS 安全清洗（剥离 =html、on* 事件属性与危险伪协议）
+  @djot.sanitize(doc)
 
   // 3. 使用 HTMLOverrides 将围栏容器渲染为带 role="note" 的语义化 <aside>
   let overrides = @html.HTMLOverrides::new(block=fn(b, ctx) {
@@ -84,16 +54,20 @@ fn main {
 
   assert_cond(toc.length() == 2, "expected 2 headings in TOC")
   assert_cond(
-    toc[0] == (1, "guide", "快速上手"),
+    toc[0].level == 1 && toc[0].id == "guide" && toc[0].text == "快速上手",
     "expected H1 section id=guide",
   )
   assert_cond(
-    toc[1] == (2, "安装与编译", "安装与编译"),
+    toc[1].level == 2 &&
+    toc[1].id == "安装与编译" &&
+    toc[1].text == "安装与编译",
     "expected H2 auto id=安装与编译",
   )
   assert_cond(
-    !html.contains("javascript:"),
-    "unsafe javascript: scheme must be stripped",
+    !html.contains("javascript:") &&
+    !html.contains("<script") &&
+    !html.contains("onclick"),
+    "unsafe raw HTML, event handler, and javascript: scheme must be stripped",
   )
   assert_cond(
     html.contains("<section id=\"guide\">") &&
@@ -103,6 +77,6 @@ fn main {
   )
 
   println(
-    "ssg_outline OK: headings=\{toc.length()}, root_id=\{toc[0].1}, html_bytes=\{html.length()}",
+    "ssg_outline OK: headings=\{toc.length()}, root_id=\{toc[0].id}, html_bytes=\{html.length()}",
   )
 }

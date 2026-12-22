@@ -102,6 +102,38 @@ pub fn render_ast_json(doc : @ast.Doc, compact~ : Bool = false) -> String {
 }
 
 ///|
+/// Decodes a `@djot/djot` JSON AST `Json` value back into a typed `Doc`.
+pub fn from_ast(ast_json : Json) -> Result[@ast.Doc, String] {
+  @parser.doc_from_json(ast_json)
+}
+
+///|
+/// Parses a `@djot/djot` JSON AST string back into a typed `Doc` (`djot -f ast`).
+pub fn from_ast_json(json_str : String) -> Result[@ast.Doc, String] {
+  @parser.from_ast_json(json_str)
+}
+
+///|
+/// Extracts an ordered heading outline (`Array[@ast.TocEntry]`) from `doc`.
+pub fn extract_toc(doc : @ast.Doc) -> Array[@ast.TocEntry] {
+  @ast.extract_toc(doc)
+}
+
+///|
+/// Sanitizes `doc` in-place against HTML/XSS vectors (`=html` raw blocks/inlines,
+/// `on*` event attributes, `srcdoc`, unsafe `style`, and `javascript:`/`vbscript:`/`data:` URLs).
+pub fn sanitize(
+  doc : @ast.Doc,
+  allow_raw_html~ : Bool = false,
+  allow_data_images~ : Bool = false,
+) -> Unit {
+  @filter.sanitize_doc(
+    doc,
+    options=@filter.SanitizeOptions::new(allow_raw_html~, allow_data_images~),
+  )
+}
+
+///|
 /// Formats a `Doc` AST back to canonical Djot markup (`djot -t djot`).
 pub fn render_djot(doc : @ast.Doc, wrap_width~ : Int32 = 0) -> String {
   @renderer.render_djot(

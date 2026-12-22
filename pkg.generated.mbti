@@ -13,6 +13,12 @@ pub fn apply_filter(@ast.Doc, @filter.Filter) -> Unit
 
 pub fn apply_filters(@ast.Doc, Array[@filter.Filter]) -> Unit
 
+pub fn extract_toc(@ast.Doc) -> Array[@ast.TocEntry]
+
+pub fn from_ast(@json.Json) -> Result[@ast.Doc, String]
+
+pub fn from_ast_json(String) -> Result[@ast.Doc, String]
+
 pub fn from_pandoc(@json.Json) -> Result[@ast.Doc, String]
 
 pub fn from_pandoc_json(String) -> Result[@ast.Doc, String]
@@ -32,6 +38,8 @@ pub fn render_djot(@ast.Doc, wrap_width? : Int32) -> String
 pub fn render_events(Array[@ast.Event]) -> String
 
 pub fn render_html(@ast.Doc, overrides? : @html.HTMLOverrides, warn? : (@ast.Warning) -> Unit) -> String
+
+pub fn sanitize(@ast.Doc, allow_raw_html? : Bool, allow_data_images? : Bool) -> Unit
 
 pub fn to_html(String, source_positions? : Bool, overrides? : @html.HTMLOverrides, warn? : (@ast.Warning) -> Unit) -> String
 

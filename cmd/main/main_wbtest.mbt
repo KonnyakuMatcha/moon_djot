@@ -147,3 +147,31 @@ test "cli wb: error exit codes for missing file, bad flags, and invalid pandoc j
   )
   assert_eq(bad_pandoc.status, 1)
 }
+
+///|
+test "cli wb: --from ast roundtrip and --sanitize XSS filtering" {
+  let (store, reader, writer) = make_mem_fs([
+    (
+      "dirty.dj", "{onclick=\"bad()\" #top}\n# Title\n\n`<script>x()</script>`{=html}[click](javascript:void(0))\n",
+    ),
+  ])
+  let to_ast = run_cli(
+    ["-t", "ast", "--compact", "dirty.dj", "-o", "dirty.ast.json"][:],
+    read_file=reader,
+    write_file=writer,
+  )
+  assert_eq(to_ast.status, 0)
+  assert_true(store.get("dirty.ast.json") is Some(_))
+
+  let sanitized_from_ast = run_cli(
+    ["-f", "ast", "-t", "html", "--sanitize", "dirty.ast.json"][:],
+    read_file=reader,
+    write_file=writer,
+  )
+  assert_eq(sanitized_from_ast.status, 0)
+  assert_true(!sanitized_from_ast.stdout.contains("<script"))
+  assert_true(!sanitized_from_ast.stdout.contains("onclick"))
+  assert_true(!sanitized_from_ast.stdout.contains("javascript:"))
+  assert_true(sanitized_from_ast.stdout.contains("<section id=\"top\">"))
+  assert_true(sanitized_from_ast.stdout.contains("<span>click</span>"))
+}
