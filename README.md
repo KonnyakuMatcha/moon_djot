@@ -1,6 +1,6 @@
 # moon_djot
 
-[![CI](https://github.com/KonnyakuMatcha/moon_djot/actions/workflows/ci.yml/badge.svg)](https://github.com/KonnyakuMatcha/moon_djot/actions/workflows/ci.yml)
+[![CI](https://github.com/KonnyakuMatcha/moon_djot/actions/workflows/ci.yml/badge.svg)](https://github.com/KonnyakuMatcha/moon_djot/actions/workflows/ci.yml) · [Mooncakes 文档](https://mooncakes.io/docs/KonnyakuMatcha/moon_djot)
 
 [Djot](https://djot.net) 轻量标记语言的纯 MoonBit 解析与转换库，移植自官方参考实现 [jgm/djot.js](https://github.com/jgm/djot.js)（`v0.3.2`）。零外部依赖，支持 `wasm-gc`、`wasm`、`js` 和 `native` 四个后端，已通过上游 `test/` 目录下全部 25 个功能 `.test` 文件共 317 条规范用例。
 
@@ -9,7 +9,7 @@
 验证工具链：`moonc v1.0.0-rc2+ca74ebe6d`（`moon 0.1.20261207`）。
 
 ```sh
-moon add KonnyakuMatcha/moon_djot@0.2.0
+moon add KonnyakuMatcha/moon_djot@0.3.0
 ```
 
 在 `moon.pkg` 中按需导入：
@@ -67,10 +67,11 @@ test "basic usage" {
 
 ```sh
 moon run cmd/main -- examples/overview.dj -o overview.html
+moon run cmd/main -- --sanitize examples/overview.dj -o safe.html
 moon run cmd/main -- --out-dir dist -t html examples/overview.dj
 moon run cmd/main -- --check -w 72 examples/overview.dj
 moon run cmd/main -- --lint examples/overview.dj
-moon run cmd/main -- -t pandoc --compact -e "Hello $`x^2`!"
+moon run cmd/main -- -f djot -t ast --compact -e "# Hi"
 ```
 
 ## 输出对照
@@ -133,8 +134,8 @@ moon run examples/pandoc_bridge --target wasm-gc # 自定义符号展开与 Pand
 | 事件流扫描 | `parse_events`、`render_events` |
 | 构建 AST | `parse`、`parse_from_events` |
 | HTML5 渲染与节点覆盖 | `render_html`、`to_html`、`@html.HTMLOverrides` |
-| AST 导出与格式化 | `render_ast`、`render_ast_json`、`render_djot` |
-| AST 节点过滤 | `apply_filter`、`apply_filters` |
+| 原生 AST 导出/导入与格式化 | `render_ast`、`render_ast_json`、`from_ast`、`from_ast_json`、`render_djot` |
+| 目录提取、节点过滤与安全清洗 | `extract_toc`、`apply_filter`、`apply_filters`、`sanitize` |
 | Pandoc JSON v1.23 互转 | `to_pandoc`、`to_pandoc_json`、`from_pandoc`、`from_pandoc_json` |
 
 完整接口定义见 [pkg.generated.mbti](pkg.generated.mbti)，解析阶段说明见 [ARCHITECTURE.md](ARCHITECTURE.md)，版本变更记录见 [CHANGELOG.md](CHANGELOG.md)。
@@ -151,13 +152,13 @@ moon_djot/
   filter/     # 非递归 AST 过滤器
   pandoc/     # Pandoc JSON AST v1.23 导入与导出
   cmd/main/   # 独立 CLI 工作区模块（本地文件读写、--out-dir、--check/--write、--lint）
-  examples/   # 三个下游示例包
+  examples/   # 独立示例工作区模块（ssg_outline、lint_format、pandoc_bridge）
 ```
 
 ## 与原版差异及限制
 
 - 核心库（`KonnyakuMatcha/moon_djot`）仅处理内存 `String` 转换、零第三方依赖；本地文件读写与批量转换由独立工作区模块 `cmd/` 提供。
-- 与上游 `djot.js` 一致，`render_html` 原样输出 `=html` 原始片段与链接目标，不做 XSS 清洗；外部不可信输入需配合 `Filter` 或下游 HTML 清洗工具过滤。
+- 与上游 `djot.js` 一致，`render_html` 默认原样输出 `=html` 原始片段与链接目标；处理外部不可信输入时，可在渲染前调用 `@djot.sanitize(doc)`（或 CLI `--sanitize`）剥离原始 HTML、`on*` 事件属性与危险 URL 协议。
 - 不支持动态加载外部 `.js` 过滤脚本，改为使用编译期类型化的 `@filter.Filter` 与 `@html.HTMLOverrides`。
 - Pandoc `1.23` 互转中：`{=高亮=}` 导出为 `Span.mark`、导回为 `[高亮]{.mark}`；`Underline` 导入为 `[...]{.underline}`；含多块级内容的复杂 Pandoc 表格单元格导入管道表格时降级为 `((content omitted))`。
 

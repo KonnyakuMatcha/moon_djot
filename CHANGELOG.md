@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0] - 2026-12-22
+
+- `parser`: 新增 `doc_from_json` 与 `from_ast_json`（及顶层 `from_ast` / `from_ast_json`），支持从 `@djot/djot` 原生 JSON AST 无损反序列化回 `Doc`（含全部块级/行内节点、属性、引用表、脚注与 `SourceLoc` 源码坐标）。
+- `filter`: 新增 `SanitizeOptions`、`is_safe_url`、`sanitize_filter` 与 `sanitize_doc`（及顶层 `sanitize`），支持一键剥离 `=html` 原始片段、`on*` 事件属性、`srcdoc`、危险 `style` 以及混淆后的 `javascript:` / `vbscript:` / `data:` 伪协议（覆盖行内链接、自动链接、图片与引用定义表）。
+- `ast`: 新增显式栈迭代的章节目录提取器 `TocEntry` 与 `extract_toc`。
+- `cmd` & `examples`: CLI 新增 `--from ast` 与 `--sanitize` 选项及白盒测试；将 `examples/` 拆分为 `moon.work` 独立消费模块，避免空可执行包污染 `mooncakes.io` 公开 API 索引。
+
 ## [0.2.0] - 2026-12-11
 
 - `cmd`: 通过 `moon.work` 将命令行工具拆分为独立模块 `KonnyakuMatcha/moon_djot_cli`（核心库保持零第三方依赖），接入 `moonbitlang/x/fs` 与 `@env.exit`，跨四后端支持本地文件读取、`-o/--output` 写出、`--out-dir` 批量目录转换、`--check`/`--write` 格式化检查与原地重写，以及 `--lint`/`--strict` 告警非零退出码（新增 5 组 CLI 白盒集成测试）。
