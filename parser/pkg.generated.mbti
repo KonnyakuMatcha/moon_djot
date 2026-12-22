@@ -7,7 +7,11 @@ import {
 }
 
 // Values
+pub fn doc_from_json(@json.Json) -> Result[@ast.Doc, String]
+
 pub fn doc_to_json(@ast.Doc) -> @json.Json
+
+pub fn from_ast_json(String) -> Result[@ast.Doc, String]
 
 pub fn json_quote(String) -> String
 
