@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.0] - 2026-12-24
+
+- `ast` & 根包: 新增 `Frontmatter`、`extract_frontmatter`、`shift_doc_positions` 与 `parse_with_frontmatter`，支持剥离 YAML（`---`）与 TOML（`+++`）文档头元数据（含行内/多行列表），并自动回填正文 AST 与告警在原始文件中的真实行号和码元偏移。
+- `html` & 根包: 新增 `render_toc_html`，支持将 `Array[TocEntry]` 直接渲染为嵌套 `<nav class="toc">` 目录 HTML。
+- `ast` & 根包: 新增面向 AI 知识库（RAG）与静态站搜索索引的章节树切片器 `DocChunk` / `extract_chunks`（保留完整父级标题路径面包屑 `heading_path`）、全文纯文本导出 `to_plain_text` 以及自动解析引用定义的链接/图片资源盘点 `DocAsset` / `collect_assets`。
+- `cmd` & `examples`: CLI 新增 `--frontmatter` 与 `-t toc|plain|chunks` 输出模式；新增第四个下游示例包 `examples/rag_kb`。
+- `playground`: 新增纯 MoonBit 编译到浏览器的交互式在线工作台 `playground/` 与 GitHub Pages 自动部署工作流 `.github/workflows/pages.yml`。
+
 ## [0.3.0] - 2026-12-22
 
 - `parser`: 新增 `doc_from_json` 与 `from_ast_json`（及顶层 `from_ast` / `from_ast_json`），支持从 `@djot/djot` 原生 JSON AST 无损反序列化回 `Doc`（含全部块级/行内节点、属性、引用表、脚注与 `SourceLoc` 源码坐标）。

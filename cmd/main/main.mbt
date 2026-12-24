@@ -26,10 +26,12 @@ fn usage_text() -> String {
     "moon_djot - MoonBit port of Djot (jgm/djot.js v0.3.2)", "", "Usage:", "  moon run cmd/main -- [OPTIONS] [FILE...]",
     "", "Options:", "  -e, --input TEXT     Convert inline Djot or Pandoc JSON text",
     "  -o, --output FILE    Write rendered output to FILE instead of stdout", "      --out-dir DIR    Batch-convert each input FILE into DIR/<stem>.<ext>",
-    "  -t, --to FORMAT      Target format: html | astpretty | ast | events | djot | pandoc (default: html)",
+    "  -t, --to FORMAT      Target format: html | astpretty | ast | events | djot | pandoc | toc | plain | chunks (default: html)",
     "  -f, --from FORMAT    Source format: djot | ast | pandoc (default: djot)",
     "  -p, --sourcepos      Include 1-based line:col:offset source positions", "  -w, --width NUMBER   Wrap width for Djot formatting (-1 = compact, 0 = preserve, default: 72)",
-    "      --compact        Emit compact single-line JSON for ast / pandoc", "      --sanitize       Strip raw HTML, on* attributes, and dangerous URL schemes before output",
+    "      --compact        Emit compact single-line JSON for ast / pandoc / chunks",
+    "      --frontmatter    Strip leading YAML (---) or TOML (+++) frontmatter while keeping original line numbers",
+    "      --sanitize       Strip raw HTML, on* attributes, and dangerous URL schemes before output",
     "      --check          Verify input is already formatted as canonical Djot (exit 1 if not)",
     "      --write          Format input Djot FILE(s) in place", "      --lint           Check input for syntax and broken-reference warnings (exit 1 on warnings)",
     "      --strict         Exit with status 1 if any warning is emitted during conversion",
@@ -114,6 +116,9 @@ fn ext_for_format(to_fmt : String) -> String {
     "pandoc" | "ast" => ".json"
     "astpretty" => ".ast"
     "events" => ".events"
+    "toc" => ".toc.html"
+    "plain" => ".txt"
+    "chunks" => ".chunks.json"
     _ => ".out"
   }
 }
@@ -159,12 +164,50 @@ fn cli_error(msg : String) -> CliOutcome {
 }
 
 ///|
+fn render_chunks_json(
+  doc : @ast.Doc,
+  fm_opt : @ast.Frontmatter?,
+  compact : Bool,
+) -> String {
+  let chunks = @moon_djot.extract_chunks(doc)
+  let root : Map[String, Json] = Map([])
+  match fm_opt {
+    Some(fm) => {
+      let fm_m : Map[String, Json] = Map([])
+      for pair in fm.entries {
+        fm_m[pair.0] = Json::string(pair.1)
+      }
+      root["frontmatter"] = Json::object(fm_m)
+    }
+    None => root["frontmatter"] = Json::null()
+  }
+  root["chunks"] = Json::array(
+    chunks.map(fn(c) {
+      let cm : Map[String, Json] = Map([])
+      cm["id"] = Json::string(c.id)
+      cm["level"] = Json::number(c.level.to_double())
+      cm["heading"] = Json::string(c.heading)
+      cm["heading_path"] = Json::array(c.heading_path.map(Json::string))
+      cm["text"] = Json::string(c.text)
+      Json::object(cm)
+    }),
+  )
+  let j = Json::object(root)
+  if compact {
+    j.stringify() + "\n"
+  } else {
+    j.stringify(indent=2) + "\n"
+  }
+}
+
+///|
 fn convert_single_source(
   input : String,
   from_fmt : String,
   to_fmt : String,
   source_pos : Bool,
   compact : Bool,
+  frontmatter : Bool,
   sanitize : Bool,
   wrap_width : Int32,
   label : String,
@@ -195,6 +238,7 @@ fn convert_single_source(
     return Ok(@moon_djot.render_events(events))
   }
 
+  let mut fm_opt : @ast.Frontmatter? = None
   let doc = if from_fmt == "pandoc" {
     match @moon_djot.from_pandoc_json(input) {
       Ok(d) => d
@@ -212,7 +256,17 @@ fn convert_single_source(
       }
     }
   } else if from_fmt == "djot" {
-    @moon_djot.parse(input, source_positions=source_pos, warn=warn_fn)
+    if frontmatter {
+      let (fm, d) = @moon_djot.parse_with_frontmatter(
+        input,
+        source_positions=source_pos,
+        warn=warn_fn,
+      )
+      fm_opt = fm
+      d
+    } else {
+      @moon_djot.parse(input, source_positions=source_pos, warn=warn_fn)
+    }
   } else {
     diagnostics.push("error: unknown --from format '\{from_fmt}'")
     return Err(2)
@@ -228,6 +282,9 @@ fn convert_single_source(
     "ast" => Ok(@moon_djot.render_ast_json(doc, compact~))
     "djot" => Ok(@moon_djot.render_djot(doc, wrap_width~))
     "pandoc" => Ok(@moon_djot.to_pandoc_json(doc, compact~, warn=warn_fn))
+    "toc" => Ok(@moon_djot.render_toc_html(@moon_djot.extract_toc(doc)))
+    "plain" => Ok(@moon_djot.to_plain_text(doc))
+    "chunks" => Ok(render_chunks_json(doc, fm_opt, compact))
     _ => {
       diagnostics.push("error: unknown --to format '\{to_fmt}'")
       Err(2)
@@ -245,6 +302,7 @@ fn run_cli(
   let mut from_fmt = "djot"
   let mut source_pos = false
   let mut compact = false
+  let mut frontmatter_mode = false
   let mut sanitize_mode = false
   let mut quiet = false
   let mut check_mode = false
@@ -273,13 +331,14 @@ fn run_cli(
         return { stdout: usage_text() + "\n", diagnostics: [], status: 0, }
       "-v" | "--version" =>
         return {
-          stdout: "moon_djot 0.3.0 (djot.js \{@moon_djot.version()} spec)\n",
+          stdout: "moon_djot 0.4.0 (djot.js \{@moon_djot.version()} spec)\n",
           diagnostics: [],
           status: 0,
         }
       "--demo" => run_demo = true
       "-p" | "--sourcepos" => source_pos = true
       "--compact" => compact = true
+      "--frontmatter" => frontmatter_mode = true
       "--sanitize" => sanitize_mode = true
       "-q" | "--quiet" => quiet = true
       "--check" => check_mode = true
@@ -496,6 +555,7 @@ fn run_cli(
             to_fmt,
             source_pos,
             compact,
+            frontmatter_mode,
             sanitize_mode,
             wrap_width,
             pair.0,
@@ -562,6 +622,7 @@ fn run_cli(
     }
     @moon_djot.render_events(@moon_djot.parse_events(combined.1, warn=warn_fn))
   } else {
+    let mut fm_opt : @ast.Frontmatter? = None
     let doc = if from_fmt == "pandoc" {
       match @moon_djot.from_pandoc_json(combined.1) {
         Ok(d) => d
@@ -575,7 +636,17 @@ fn run_cli(
           return { stdout: "", diagnostics: ["error: " + err_msg], status: 1, }
       }
     } else if from_fmt == "djot" {
-      @moon_djot.parse(combined.1, source_positions=source_pos, warn=warn_fn)
+      if frontmatter_mode {
+        let (fm, d) = @moon_djot.parse_with_frontmatter(
+          combined.1,
+          source_positions=source_pos,
+          warn=warn_fn,
+        )
+        fm_opt = fm
+        d
+      } else {
+        @moon_djot.parse(combined.1, source_positions=source_pos, warn=warn_fn)
+      }
     } else {
       return cli_error("unknown --from format: " + from_fmt)
     }
@@ -588,6 +659,9 @@ fn run_cli(
       "ast" => @moon_djot.render_ast_json(doc, compact~)
       "djot" => @moon_djot.render_djot(doc, wrap_width~)
       "pandoc" => @moon_djot.to_pandoc_json(doc, compact~, warn=warn_fn)
+      "toc" => @moon_djot.render_toc_html(@moon_djot.extract_toc(doc))
+      "plain" => @moon_djot.to_plain_text(doc)
+      "chunks" => render_chunks_json(doc, fm_opt, compact)
       _ => return cli_error("unknown --to format: " + to_fmt)
     }
   }

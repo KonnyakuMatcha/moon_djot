@@ -1,19 +1,20 @@
 # moon_djot
 
 [![CI](https://github.com/KonnyakuMatcha/moon_djot/actions/workflows/ci.yml/badge.svg)](https://github.com/KonnyakuMatcha/moon_djot/actions/workflows/ci.yml)
-[![Mooncakes](https://img.shields.io/badge/mooncakes-v0.3.0-blue)](https://mooncakes.io/docs/KonnyakuMatcha/moon_djot)
+[![Mooncakes](https://img.shields.io/badge/mooncakes-v0.4.0-blue)](https://mooncakes.io/docs/KonnyakuMatcha/moon_djot)
+[![Playground](https://img.shields.io/badge/playground-live-orange)](https://konnyakumatcha.github.io/moon_djot/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 [Djot](https://djot.net) 轻量标记语言的纯 MoonBit 解析与转换库，移植自 John MacFarlane（CommonMark 与 Pandoc 作者）的官方参考实现 [jgm/djot.js](https://github.com/jgm/djot.js)（`v0.3.2`）。
 
-相比传统 Markdown，Djot 采用无回溯的线性定界规则，原生内置块级与行内属性（`{#id .class k="v"}`）、围栏容器（`::: tip`）、带标题表格、任务与定义列表、数学公式、批注标记及自动 `<section>` 章节嵌套。核心库零第三方依赖，支持 `wasm-gc`、`wasm`、`js` 和 `native` 四个后端，通过上游全部 25 个 `.test` 文件共 317 条规范测试（总计 358 项测试）。
+相比传统 Markdown，Djot 采用无回溯的线性定界规则，原生内置块级与行内属性（`{#id .class k="v"}`）、围栏容器（`::: tip`）、带标题表格、任务与定义列表、数学公式、批注标记及自动 `<section>` 章节嵌套。核心库零第三方依赖，支持 `wasm-gc`、`wasm`、`js` 和 `native` 四个后端，通过上游全部 25 个 `.test` 文件共 317 条规范测试（总计 361 项测试），并提供纯 MoonBit 编译的[浏览器在线工作台](https://konnyakumatcha.github.io/moon_djot/)。
 
 ## 安装
 
 验证工具链：`moonc v1.0.0-rc2+ca74ebe6d`（`moon 0.1.20261207`）。
 
 ```sh
-moon add KonnyakuMatcha/moon_djot@0.3.0
+moon add KonnyakuMatcha/moon_djot@0.4.0
 ```
 
 在 `moon.pkg` 中按需导入：
@@ -88,15 +89,16 @@ test "sanitize untrusted input and override node html" {
 
 ## 命令行工具
 
-仓库通过 `moon.work` 提供独立的命令行模块 `cmd/main`，支持 `--from djot|ast|pandoc` 与 `--to html|astpretty|ast|events|djot|pandoc`：
+仓库通过 `moon.work` 提供独立的命令行模块 `cmd/main`，支持 `--from djot|ast|pandoc` 与 `--to html|astpretty|ast|events|djot|pandoc|toc|plain|chunks`：
 
 ```sh
 moon run cmd/main -- examples/overview.dj -o overview.html       # 转换单个文件
+moon run cmd/main -- --frontmatter -t toc post.dj                # 剥离头部元数据并输出嵌套 <nav> 目录 HTML
+moon run cmd/main -- --frontmatter -t chunks post.dj             # 按章节树导出带路径面包屑的 RAG JSON 切片
 moon run cmd/main -- --sanitize input.dj -o safe.html            # 清洗不可信 HTML/属性/协议后输出
 moon run cmd/main -- --out-dir dist -t html docs/a.dj docs/b.dj  # 批量转换到目标目录
 moon run cmd/main -- --check -w 72 examples/overview.dj          # 检查是否已按规范折行（CI 非零退出）
 moon run cmd/main -- --lint examples/overview.dj                 # 检查未挂载属性与未定义引用断链
-moon run cmd/main -- -t pandoc -e "Hello $`x^2`!"                # 转换内联文本为 Pandoc JSON v1.23
 ```
 
 ## 同一输入的输出对照
@@ -172,11 +174,12 @@ Pandoc JSON AST v1.23 输出（`to_pandoc_json`）：
 | 用途 | 公开接口 |
 | --- | --- |
 | 事件流扫描 | `parse_events`、`render_events` |
-| 构建 AST | `parse`、`parse_from_events` |
-| HTML5 渲染与节点覆盖 | `render_html`、`to_html`、`@html.HTMLOverrides`、`@html.HTMLRenderContext` |
+| 构建 AST 与 Frontmatter 解析 | `parse`、`parse_from_events`、`extract_frontmatter`、`parse_with_frontmatter` |
+| HTML5 渲染与节点覆盖 | `render_html`、`to_html`、`render_toc_html`、`@html.HTMLOverrides`、`@html.HTMLRenderContext` |
 | 原生 AST 序列化与反序列化 | `render_ast`、`render_ast_json`、`from_ast`、`from_ast_json` |
 | Djot 规范化折行输出 | `render_djot` |
-| 目录提取、过滤与安全清洗 | `extract_toc`、`apply_filter`、`apply_filters`、`sanitize`、`@filter.sanitize_doc` |
+| 目录、RAG 切片、纯文本与资源提取 | `extract_toc`、`extract_chunks`、`to_plain_text`、`collect_assets` |
+| AST 过滤与安全清洗 | `apply_filter`、`apply_filters`、`sanitize`、`@filter.sanitize_doc` |
 | Pandoc JSON v1.23 互转 | `to_pandoc`、`to_pandoc_json`、`from_pandoc`、`from_pandoc_json` |
 
 完整函数签名见 [pkg.generated.mbti](pkg.generated.mbti)，解析阶段说明见 [ARCHITECTURE.md](ARCHITECTURE.md)，版本变更记录见 [CHANGELOG.md](CHANGELOG.md)。
@@ -185,25 +188,28 @@ Pandoc JSON AST v1.23 输出（`to_pandoc_json`）：
 
 ```text
 moon_djot/
-  ast/        # Doc / Block / Inline 类型、保序属性与 extract_toc 目录提取
+  ast/        # Doc / Block / Inline 类型、Frontmatter、目录与 RAG 章节切片提取
   attr/       # 14 状态属性扫描器（#id .class k="v" %comment%）
   inline/     # opener 栈无回溯行内解析器
   block/      # 流式块级容器事件解析器
   parser/     # 事件流归约为 AST、章节折叠与原生 JSON AST 读写
-  html/       # 显式栈 HTML5 渲染器与 HTMLOverrides 节点覆盖
+  html/       # 显式栈 HTML5 渲染器、目录 <nav> 渲染与 HTMLOverrides 节点覆盖
   renderer/   # 带列宽折行的 Djot 源码格式化器
   filter/     # 非递归 AST 遍历器与 HTML/XSS 安全清洗器
   pandoc/     # Pandoc JSON AST v1.23 双向转换器
-  cmd/        # 独立 CLI 工作区模块（文件转换、--out-dir、--check/--write、--lint）
+  cmd/        # 独立 CLI 工作区模块（文件转换、--frontmatter、--check/--write、--lint）
   examples/   # 独立下游示例工作区模块
+  playground/ # 纯 MoonBit 编译到浏览器的在线交互式工作台（GitHub Pages）
 ```
 
-运行三个下游工作流示例（均只调用公开接口并内置断言）：
+运行四个下游工作流示例（均只调用公开接口并内置断言）：
 
 ```sh
 moon run examples/ssg_outline --target wasm-gc   # 目录提取、XSS 清洗、自定义 <aside> 覆盖渲染
 moon run examples/lint_format --target wasm-gc   # 解析期与渲染期双阶段告警收集、52 列幂等折行
 moon run examples/pandoc_bridge --target wasm-gc # 自定义符号展开与 Pandoc JSON v1.23 往返校验
+moon run examples/rag_kb --target wasm-gc        # Frontmatter 行号对齐解析、目录渲染、RAG 切片与资源盘点
+bash playground/build.sh                         # 本地构建静态在线工作台到 playground/dist/
 ```
 
 ## 与原版差异及边界
