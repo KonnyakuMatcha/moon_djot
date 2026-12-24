@@ -4,3 +4,4 @@ target/
 .DS_Store
 *.wasm
 node_modules/
+playground/dist/
