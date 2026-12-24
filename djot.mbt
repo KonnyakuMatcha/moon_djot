@@ -114,9 +114,86 @@ pub fn from_ast_json(json_str : String) -> Result[@ast.Doc, String] {
 }
 
 ///|
+/// Extracts leading YAML (`---`) or TOML (`+++`) frontmatter from `input`,
+/// returning `(Some(frontmatter), remaining_body)` or `(None, input)`.
+pub fn extract_frontmatter(input : String) -> (@ast.Frontmatter?, String) {
+  @ast.extract_frontmatter(input)
+}
+
+///|
+/// Parses `input` after extracting optional leading YAML (`---`) or TOML (`+++`)
+/// frontmatter. When `source_positions=true`, body `SourceLoc` line numbers and
+/// UTF-16 offsets are shifted to match the original file coordinates.
+pub fn parse_with_frontmatter(
+  input : String,
+  source_positions~ : Bool = false,
+  warn~ : (@ast.Warning) -> Unit = fn(_w) { () },
+) -> (@ast.Frontmatter?, @ast.Doc) {
+  let (fm_opt, body) = @ast.extract_frontmatter(input)
+  match fm_opt {
+    Some(fm) => {
+      let shifted_warn = fn(w : @ast.Warning) {
+        let next_off = match w.offset {
+          Some(off) => Some(off + fm.code_unit_offset)
+          None => None
+        }
+        let next_loc = match w.source_loc {
+          Some(loc) =>
+            Some(
+              @ast.SourceLoc::new(
+                loc.line + fm.end_line,
+                loc.col,
+                loc.offset + fm.code_unit_offset,
+              ),
+            )
+          None => None
+        }
+        warn({ message: w.message, offset: next_off, source_loc: next_loc, })
+      }
+      let doc = parse(body, source_positions~, warn=shifted_warn)
+      if source_positions {
+        @ast.shift_doc_positions(doc, fm.end_line, fm.code_unit_offset)
+      }
+      (Some(fm), doc)
+    }
+    None => (None, parse(input, source_positions~, warn~))
+  }
+}
+
+///|
 /// Extracts an ordered heading outline (`Array[@ast.TocEntry]`) from `doc`.
 pub fn extract_toc(doc : @ast.Doc) -> Array[@ast.TocEntry] {
   @ast.extract_toc(doc)
+}
+
+///|
+/// Renders an extracted `Array[@ast.TocEntry]` into a nested `<nav>` HTML outline.
+pub fn render_toc_html(
+  entries : Array[@ast.TocEntry],
+  nav_class~ : String = "toc",
+  ordered~ : Bool = false,
+) -> String {
+  @html.render_toc_html(entries, nav_class~, ordered~)
+}
+
+///|
+/// Splits `doc` along its `<section>` hierarchy into RAG / search-index `DocChunk`s
+/// carrying full ancestor `heading_path` breadcrumbs and plain-text content.
+pub fn extract_chunks(doc : @ast.Doc) -> Array[@ast.DocChunk] {
+  @ast.extract_chunks(doc)
+}
+
+///|
+/// Extracts clean plain text across the entire `doc` (including tables and footnotes).
+pub fn to_plain_text(doc : @ast.Doc) -> String {
+  @ast.to_plain_text(doc)
+}
+
+///|
+/// Collects all hyperlinks, images, autolinks, and email links across `doc`,
+/// resolving reference definitions automatically.
+pub fn collect_assets(doc : @ast.Doc) -> Array[@ast.DocAsset] {
+  @ast.collect_assets(doc)
 }
 
 ///|

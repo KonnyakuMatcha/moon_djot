@@ -6,7 +6,13 @@ import {
 }
 
 // Values
+pub fn collect_assets(Doc) -> Array[DocAsset]
+
 pub fn cu_at(String, Int32) -> Int32
+
+pub fn extract_chunks(Doc) -> Array[DocChunk]
+
+pub fn extract_frontmatter(String) -> (Frontmatter?, String)
 
 pub fn extract_toc(Doc) -> Array[TocEntry]
 
@@ -18,9 +24,13 @@ pub fn merge_auto_and_explicit(Attributes?, Attributes?) -> Attributes
 
 pub fn normalize_label(String) -> String
 
+pub fn shift_doc_positions(Doc, Int32, Int32) -> Unit
+
 pub fn slice_inclusive(String, Int32, Int32) -> String
 
 pub fn slice_range(String, Int32, Int32) -> String
+
+pub fn to_plain_text(Doc) -> String
 
 // Errors
 
@@ -34,6 +44,15 @@ pub(all) enum Alignment {
 }
 pub fn Alignment::as_string(Self) -> String
 pub fn Alignment::from_string(String) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum AssetKind {
+  Hyperlink
+  ImageAsset
+  Autolink
+  EmailLink
+}
+pub fn AssetKind::as_string(Self) -> String
 
 #derive(Eq, @debug.Debug)
 pub(all) struct Attributes {
@@ -116,6 +135,25 @@ pub(all) struct Doc {
 }
 
 #derive(Eq, @debug.Debug)
+pub(all) struct DocAsset {
+  kind : AssetKind
+  url : String
+  reference : String?
+  text : String
+  pos : Pos?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct DocChunk {
+  id : String
+  level : Int32
+  heading : String
+  heading_path : Array[String]
+  text : String
+  pos : Pos?
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) struct Event {
   mut startpos : Int32
   mut endpos : Int32
@@ -129,6 +167,18 @@ pub(all) struct Footnote {
   children : Array[Block]
   meta : NodeMeta
 }
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Frontmatter {
+  format : String
+  raw : String
+  entries : Array[(String, String)]
+  list_entries : Map[String, Array[String]]
+  end_line : Int32
+  code_unit_offset : Int32
+}
+pub fn Frontmatter::get(Self, String) -> String?
+pub fn Frontmatter::get_list(Self, String) -> Array[String]
 
 #derive(Eq, @debug.Debug)
 pub(all) enum Inline {

@@ -60,3 +60,79 @@ test "facade extract_toc, from_ast_json, and sanitize" {
   assert_true(!safe_html.contains("onclick"))
   assert_true(safe_html.contains(">危险</span>"))
 }
+
+///|
+test "facade frontmatter line alignment, nested toc html, rag chunks, plain text, and assets" {
+  let article =
+    #|---
+    #|title: "MoonBit 文档工具链"
+    #|tags: [moonbit, djot, rag]
+    #|draft: false
+    #|---
+    #|{#guide}
+    #|# 指南
+    #|
+    #|导言说明，详见 [官网][site] 与 ![架构](arch.svg)。
+    #|
+    #|## 安装
+    #|
+    #|运行 `moon add`。
+    #|
+    #|### 离线模式
+    #|
+    #|无需外网请求，反馈邮箱 <hi@example.com>。
+    #|
+    #|[site]: https://djot.net
+    #|
+  let (fm_opt, doc) = @moon_djot.parse_with_frontmatter(
+    article,
+    source_positions=true,
+  )
+  let fm = match fm_opt {
+    Some(f) => f
+    None => abort("expected frontmatter")
+  }
+  assert_eq(fm.format, "yaml")
+  assert_eq(fm.get("title"), Some("MoonBit 文档工具链"))
+  assert_eq(fm.get_list("tags"), ["moonbit", "djot", "rag"])
+  assert_eq(fm.end_line, 5)
+
+  // Body starts on line 6 (`{#guide}`), heading on line 7 (`# 指南`)
+  let toc = @moon_djot.extract_toc(doc)
+  assert_eq(toc.length(), 3)
+  assert_eq(toc[0].pos.unwrap().start.line, 7)
+
+  // Two thematic breaks wrapping plain prose must NOT be mistaken for frontmatter
+  let hr_prose = "---\nPlain paragraph without key value.\n---\n"
+  let (no_fm, _) = @moon_djot.extract_frontmatter(hr_prose)
+  assert_true(no_fm is None)
+
+  // Nested `<nav class="toc">` HTML
+  let toc_html = @moon_djot.render_toc_html(toc)
+  assert_true(
+    toc_html.has_prefix(
+      "<nav class=\"toc\">\n<ul>\n<li><a href=\"#guide\">指南</a>\n<ul>\n<li><a href=\"#安装\">安装</a>\n<ul>\n<li><a href=\"#离线模式\">离线模式</a></li>\n</ul>\n</li>\n</ul>\n</li>\n</ul>\n</nav>\n",
+    ),
+  )
+
+  // RAG chunks carry full ancestor heading_path breadcrumbs
+  let chunks = @moon_djot.extract_chunks(doc)
+  assert_eq(chunks.length(), 3)
+  assert_eq(chunks[0].heading_path, ["指南"])
+  assert_eq(chunks[1].heading_path, ["指南", "安装"])
+  assert_eq(chunks[2].heading_path, ["指南", "安装", "离线模式"])
+  assert_true(chunks[2].text.contains("无需外网请求"))
+
+  // Plain text & resolved assets
+  let plain = @moon_djot.to_plain_text(doc)
+  assert_true(plain.contains("指南") && plain.contains("运行 moon add。"))
+
+  let assets = @moon_djot.collect_assets(doc)
+  assert_eq(assets.length(), 3)
+  assert_eq(assets[0].kind, @ast.AssetKind::Hyperlink)
+  assert_eq(assets[0].url, "https://djot.net")
+  assert_eq(assets[1].kind, @ast.AssetKind::ImageAsset)
+  assert_eq(assets[1].url, "arch.svg")
+  assert_eq(assets[2].kind, @ast.AssetKind::EmailLink)
+  assert_eq(assets[2].url, "mailto:hi@example.com")
+}
