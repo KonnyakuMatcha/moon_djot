@@ -33,6 +33,10 @@ jobs:
         with:
           version: ${{ env.MOONBIT_VERSION }}
 
+      - name: Fetch Registry Index
+        shell: bash
+        run: moon update
+
       - name: Build Playground Static Bundle
         shell: bash
         run: bash playground/build.sh
