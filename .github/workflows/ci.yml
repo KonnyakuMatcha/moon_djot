@@ -104,9 +104,12 @@ jobs:
           moon run examples/ssg_outline --target wasm-gc --deny-warn
           moon run examples/lint_format --target wasm-gc --deny-warn
           moon run examples/pandoc_bridge --target wasm-gc --deny-warn
+          moon run examples/rag_kb --target wasm-gc --deny-warn
           moon run examples/ssg_outline --target js --deny-warn
           moon run examples/lint_format --target js --deny-warn
           moon run examples/pandoc_bridge --target js --deny-warn
+          moon run examples/rag_kb --target js --deny-warn
+          bash playground/build.sh
 
       - name: Package Check
         if: matrix.os == 'ubuntu-latest'

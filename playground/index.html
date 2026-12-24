@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>moon_djot 在线工作台 — 纯 MoonBit 编译的 Djot 解析与转换引擎</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --border: #dfe3e8;
+      --text: #1c2026;
+      --muted: #5f6773;
+      --accent: #2f5bea;
+      --accent-soft: #eef2ff;
+      --code-bg: #f2f4f8;
+      --warn-bg: #fff8e6;
+      --warn-border: #f0c36d;
+      --warn-text: #7a5200;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #111318;
+        --surface: #191d24;
+        --border: #2a303c;
+        --text: #e6e9ef;
+        --muted: #9aa3b2;
+        --accent: #6b8afd;
+        --accent-soft: #222a42;
+        --code-bg: #13161c;
+        --warn-bg: #2c2412;
+        --warn-border: #70551d;
+        --warn-text: #f6d58e;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      padding: 10px 18px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+    .brand strong { font-size: 16px; letter-spacing: -0.01em; }
+    .badge {
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      font-size: 13px;
+    }
+    .controls label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      user-select: none;
+    }
+    select, .link-btn {
+      font-size: 13px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      text-decoration: none;
+    }
+    .link-btn:hover { border-color: var(--accent); color: var(--accent); }
+    main {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      padding: 12px;
+    }
+    @media (max-width: 880px) {
+      body { height: auto; min-height: 100vh; }
+      main { grid-template-columns: 1fr; }
+      .pane { min-height: 440px; }
+    }
+    .pane {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .pane-head {
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .tab {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 5px 10px;
+      border-radius: 5px;
+      font-size: 13px;
+      cursor: pointer;
+      font-weight: 500;
+    }
+    .tab.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    textarea {
+      flex: 1;
+      width: 100%;
+      border: none;
+      resize: none;
+      padding: 14px;
+      background: transparent;
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13.5px;
+      line-height: 1.6;
+      outline: none;
+    }
+    .output-body {
+      flex: 1;
+      overflow: auto;
+      padding: 16px 18px;
+    }
+    pre.code-view {
+      margin: 0;
+      padding: 12px;
+      border-radius: 6px;
+      background: var(--code-bg);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12.5px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .warnings-box {
+      margin: 0;
+      padding: 8px 12px;
+      background: var(--warn-bg);
+      border-bottom: 1px solid var(--warn-border);
+      color: var(--warn-text);
+      font-size: 12.5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .warnings-box[hidden] { display: none; }
+    .preview-content h1, .preview-content h2, .preview-content h3 { margin-top: 0.6em; margin-bottom: 0.4em; }
+    .preview-content p, .preview-content ul, .preview-content ol, .preview-content table, .preview-content blockquote { margin: 0.6em 0; line-height: 1.65; }
+    .preview-content code { background: var(--code-bg); padding: 2px 5px; border-radius: 4px; font-size: 0.9em; }
+    .preview-content pre { background: var(--code-bg); padding: 12px; border-radius: 6px; overflow-x: auto; }
+    .preview-content pre code { padding: 0; background: none; }
+    .preview-content blockquote, .preview-content div.warning, .preview-content div.tip {
+      border-left: 3px solid var(--accent);
+      padding: 6px 12px;
+      background: var(--code-bg);
+      border-radius: 0 6px 6px 0;
+    }
+    .preview-content table { border-collapse: collapse; width: 100%; }
+    .preview-content th, .preview-content td { border: 1px solid var(--border); padding: 6px 10px; }
+    .preview-content caption { caption-side: bottom; font-size: 12.5px; color: var(--muted); padding-top: 6px; }
+    .preview-content mark { padding: 1px 4px; border-radius: 3px; }
+    .meta-card {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      background: var(--code-bg);
+      font-size: 13px;
+    }
+    .meta-card h4 { margin: 0 0 6px 0; font-size: 13px; color: var(--muted); }
+    .chunk-path { font-size: 12px; color: var(--accent); font-weight: 600; margin-bottom: 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <strong>moon_djot</strong>
+      <span class="badge" id="engine-badge">加载 MoonBit 引擎…</span>
+      <span style="font-size:12.5px;color:var(--muted)">纯 MoonBit 实现 · 对标 jgm/djot.js v0.3.2</span>
+    </div>
+    <div class="controls">
+      <select id="preset-select" aria-label="选择示例文档">
+        <option value="overview">示例 1：综合语法、表格与公式</option>
+        <option value="blog">示例 2：Frontmatter 技术博客与目录</option>
+        <option value="xss">示例 3：不可信输入与 XSS 安全清洗对比</option>
+        <option value="lint">示例 4：孤立属性与未定义引用诊断</option>
+      </select>
+      <label><input type="checkbox" id="opt-fm" checked> 解析 Frontmatter</label>
+      <label><input type="checkbox" id="opt-sanitize" checked> 开启 sanitize 清洗</label>
+      <label><input type="checkbox" id="opt-pos"> 附带 sourcepos 坐标</label>
+      <a class="link-btn" href="https://github.com/KonnyakuMatcha/moon_djot" target="_blank" rel="noreferrer">GitHub</a>
+      <a class="link-btn" href="https://mooncakes.io/docs/KonnyakuMatcha/moon_djot" target="_blank" rel="noreferrer">Mooncakes</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="pane">
+      <div class="pane-head">
+        <span>输入 Djot 源码（实时编译）</span>
+        <span id="perf-stat"></span>
+      </div>
+      <textarea id="editor" spellcheck="false"></textarea>
+    </section>
+
+    <section class="pane">
+      <div class="pane-head">
+        <div class="tabs" role="tablist">
+          <button class="tab active" data-tab="preview">HTML 预览</button>
+          <button class="tab" data-tab="html">HTML 源码</button>
+          <button class="tab" data-tab="toc">目录与元数据</button>
+          <button class="tab" data-tab="chunks">RAG 章节切片</button>
+          <button class="tab" data-tab="ast">缩进 AST</button>
+          <button class="tab" data-tab="pandoc">Pandoc JSON</button>
+        </div>
+      </div>
+      <div class="warnings-box" id="warnings-box" hidden></div>
+      <div class="output-body" id="output-body"></div>
+    </section>
+  </main>
+
+  <script>
+    const PRESETS = {
+      overview: `---
+title: "Djot 轻量标记语言速览"
+tags: [moonbit, djot, parser]
+---
+{#overview}
+# Djot in MoonBit
+
+Djot 由 CommonMark 与 Pandoc 作者 [John MacFarlane][jgm] 设计，把容易产生歧义的定界符统一为无回溯线性规则。
+
+支持 _斜体_、*加粗*、{=高亮标记=}、{+新增+}、{-删除-}、H~2~O、x^2^、行内公式 $\`E = mc^2\` 与脚注[^1]。
+
+::: tip
+表格分隔行紧贴起始 \`|\`，不再与普通破折号冲突。
+:::
+
+| 特性 | 语法示例 |
+|:---|---:|
+| 块/行内属性 | \`{#id .cls}\` |
+| 任务列表 | \`- [x] 完成\` |
+
+^ 核心语法对照表
+
+- [x] 两阶段无回溯流式事件解析
+- [x] HTML5、规范化 Djot、原生 AST 与 Pandoc JSON 互转
+
+[jgm]: https://djot.net
+[^1]: 纯 MoonBit 实现，零外部依赖，支持 wasm-gc / wasm / js / native。
+`,
+      blog: `---
+title: "用 MoonBit 构建静态文档工具链"
+author: "KonnyakuMatcha"
+date: "2026-12-24"
+tags: [moonbit, ssg, rag]
+---
+{#intro}
+# 架构概览
+
+通过 \`parse_with_frontmatter\` 剥离头部元数据后，正文标题的 \`SourceLoc\` 行号依然与原文件保持一致。
+
+## 目录与锚点提取
+
+各级标题会自动折叠进嵌套的 \`<section id="...">\`，可直接生成右侧的嵌套目录树。
+
+### 自定义节点覆盖
+
+借助 \`HTMLOverrides\` 可以按标签或模式匹配定制代码块、提示框与公式的 HTML 输出。
+
+## 知识库向量切片
+
+切到右侧「RAG 章节切片」标签即可查看按章节路径自动拆分的纯文本片段。
+`,
+      xss: `{#xss-demo onclick="alert('attr xss')"}
+# 不可信输入清洗演示
+
+尝试勾选或取消顶部的 **开启 sanitize 清洗**，观察「HTML 源码」的变化：
+
+1. 危险伪协议链接：[点击领奖](  JaVa\tScRiPt:alert(1) ){onmouseover="steal()"}
+2. 引用定义注入：[恶意引用][bad_ref] 与 [正常官网][good_ref]
+3. 原始 HTML 注入：\`<script>alert('inline raw')</script>\`{=html}
+
+\`\`\`=html
+<iframe srcdoc="<script>alert('block raw')</script>"></iframe>
+\`\`\`
+
+[bad_ref]: vbscript:msgbox(1)
+[good_ref]: https://www.moonbitlang.cn
+`,
+      lint: `# 编辑器诊断示例
+
+{.orphan} 行首孤立的行内属性前没有挂载目标，会触发解析期告警。
+
+下面这个引用链接指向了不存在的标签：[待补全文档][missing_label]。
+`
+    };
+
+    let currentTab = "preview";
+    let lastResult = null;
+
+    const editor = document.getElementById("editor");
+    const outputBody = document.getElementById("output-body");
+    const warningsBox = document.getElementById("warnings-box");
+    const perfStat = document.getElementById("perf-stat");
+    const presetSelect = document.getElementById("preset-select");
+    const optFm = document.getElementById("opt-fm");
+    const optSanitize = document.getElementById("opt-sanitize");
+    const optPos = document.getElementById("opt-pos");
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, (c) => (
+        { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]
+      ));
+    }
+
+    function renderActiveTab() {
+      if (!lastResult) return;
+      if (lastResult.warnings && lastResult.warnings.length > 0) {
+        warningsBox.hidden = false;
+        warningsBox.textContent = "诊断告警 (" + lastResult.warnings.length + ")：" + lastResult.warnings.join("  |  ");
+      } else {
+        warningsBox.hidden = true;
+      }
+
+      if (currentTab === "preview") {
+        // Preview always renders sanitized HTML when previewing in-page DOM to keep the sandbox safe
+        const safePreview = optSanitize.checked
+          ? lastResult.html
+          : window.MoonDjotPlayground.convert(editor.value, optFm.checked, true, optPos.checked).html;
+        const note = optSanitize.checked
+          ? ""
+          : '<div class="meta-card">提示：实时 DOM 预览默认启用安全沙箱；未清洗的原始标签请切到「HTML 源码」标签对比查看。</div>';
+        outputBody.innerHTML = note + '<div class="preview-content">' + safePreview + '</div>';
+      } else if (currentTab === "html") {
+        outputBody.innerHTML = '<pre class="code-view">' + escapeHtml(lastResult.html) + '</pre>';
+      } else if (currentTab === "ast") {
+        outputBody.innerHTML = '<pre class="code-view">' + escapeHtml(lastResult.ast_pretty) + '</pre>';
+      } else if (currentTab === "pandoc") {
+        outputBody.innerHTML = '<pre class="code-view">' + escapeHtml(lastResult.pandoc_json) + '</pre>';
+      } else if (currentTab === "toc") {
+        let html = "";
+        if (lastResult.frontmatter) {
+          const rows = lastResult.frontmatter.entries
+            .map(([k, v]) => "<div><code>" + escapeHtml(k) + "</code>: " + escapeHtml(v) + "</div>")
+            .join("");
+          html += '<div class="meta-card"><h4>Frontmatter (' + escapeHtml(lastResult.frontmatter.format) +
+            '，共占 ' + lastResult.frontmatter.end_line + ' 行)</h4>' + (rows || "<em>空元数据</em>") + '</div>';
+        } else {
+          html += '<div class="meta-card"><h4>Frontmatter</h4><em>未检测到头部元数据（或未勾选解析）</em></div>';
+        }
+        html += '<div class="meta-card"><h4>渲染目录树 HTML (render_toc_html)</h4>' +
+          (lastResult.toc_html || "<em>无标题章节</em>") + '</div>';
+        if (lastResult.assets && lastResult.assets.length) {
+          const assetRows = lastResult.assets
+            .map((a) => "<div>[" + escapeHtml(a.kind) + "] <code>" + escapeHtml(a.url) + "</code> (" + escapeHtml(a.text) + ")</div>")
+            .join("");
+          html += '<div class="meta-card"><h4>链接与图片资源清单 (collect_assets)</h4>' + assetRows + '</div>';
+        }
+        outputBody.innerHTML = html;
+      } else if (currentTab === "chunks") {
+        if (!lastResult.chunks || !lastResult.chunks.length) {
+          outputBody.innerHTML = '<div class="meta-card"><em>当前文档无可用切片</em></div>';
+        } else {
+          outputBody.innerHTML = lastResult.chunks.map((c, idx) => (
+            '<div class="meta-card">' +
+              '<div class="chunk-path">#' + (idx + 1) + '  ' +
+                escapeHtml(c.heading_path.length ? c.heading_path.join(" / ") : "(导言段落)") +
+                (c.id ? '  [id="' + escapeHtml(c.id) + '"]' : '') +
+              '</div>' +
+              '<pre class="code-view">' + escapeHtml(c.text || "(仅标题)") + '</pre>' +
+            '</div>'
+          )).join("");
+        }
+      }
+    }
+
+    function runConversion() {
+      if (!window.MoonDjotPlayground) return;
+      const t0 = performance.now();
+      lastResult = window.MoonDjotPlayground.convert(
+        editor.value,
+        optFm.checked,
+        optSanitize.checked,
+        optPos.checked
+      );
+      const elapsed = (performance.now() - t0).toFixed(2);
+      perfStat.textContent = editor.value.length + " 字符 · " + elapsed + " ms";
+      renderActiveTab();
+    }
+
+    document.querySelectorAll(".tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentTab = btn.dataset.tab;
+        renderActiveTab();
+      });
+    });
+
+    presetSelect.addEventListener("change", () => {
+      editor.value = PRESETS[presetSelect.value] || PRESETS.overview;
+      if (presetSelect.value === "xss") {
+        optSanitize.checked = true;
+      }
+      runConversion();
+    });
+
+    [editor, optFm, optSanitize, optPos].forEach((el) => {
+      el.addEventListener("input", runConversion);
+      el.addEventListener("change", runConversion);
+    });
+
+    editor.value = PRESETS.overview;
+    window.onMoonDjotReady = (api) => {
+      document.getElementById("engine-badge").textContent = "MoonBit v" + api.version;
+      runConversion();
+    };
+    if (window.MoonDjotPlayground) {
+      window.onMoonDjotReady(window.MoonDjotPlayground);
+    }
+  </script>
+  <script src="./playground.js"></script>
+</body>
+</html>

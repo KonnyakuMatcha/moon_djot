@@ -13,6 +13,12 @@ pub fn apply_filter(@ast.Doc, @filter.Filter) -> Unit
 
 pub fn apply_filters(@ast.Doc, Array[@filter.Filter]) -> Unit
 
+pub fn collect_assets(@ast.Doc) -> Array[@ast.DocAsset]
+
+pub fn extract_chunks(@ast.Doc) -> Array[@ast.DocChunk]
+
+pub fn extract_frontmatter(String) -> (@ast.Frontmatter?, String)
+
 pub fn extract_toc(@ast.Doc) -> Array[@ast.TocEntry]
 
 pub fn from_ast(@json.Json) -> Result[@ast.Doc, String]
@@ -29,6 +35,8 @@ pub fn parse_events(String, warn? : (@ast.Warning) -> Unit) -> Array[@ast.Event]
 
 pub fn parse_from_events(Array[@ast.Event], String, source_positions? : Bool, warn? : (@ast.Warning) -> Unit) -> @ast.Doc
 
+pub fn parse_with_frontmatter(String, source_positions? : Bool, warn? : (@ast.Warning) -> Unit) -> (@ast.Frontmatter?, @ast.Doc)
+
 pub fn render_ast(@ast.Doc) -> String
 
 pub fn render_ast_json(@ast.Doc, compact? : Bool) -> String
@@ -39,6 +47,8 @@ pub fn render_events(Array[@ast.Event]) -> String
 
 pub fn render_html(@ast.Doc, overrides? : @html.HTMLOverrides, warn? : (@ast.Warning) -> Unit) -> String
 
+pub fn render_toc_html(Array[@ast.TocEntry], nav_class? : String, ordered? : Bool) -> String
+
 pub fn sanitize(@ast.Doc, allow_raw_html? : Bool, allow_data_images? : Bool) -> Unit
 
 pub fn to_html(String, source_positions? : Bool, overrides? : @html.HTMLOverrides, warn? : (@ast.Warning) -> Unit) -> String
@@ -46,6 +56,8 @@ pub fn to_html(String, source_positions? : Bool, overrides? : @html.HTMLOverride
 pub fn to_pandoc(@ast.Doc, warn? : (@ast.Warning) -> Unit) -> @json.Json
 
 pub fn to_pandoc_json(@ast.Doc, compact? : Bool, warn? : (@ast.Warning) -> Unit) -> String
+
+pub fn to_plain_text(@ast.Doc) -> String
 
 pub fn version() -> String
 

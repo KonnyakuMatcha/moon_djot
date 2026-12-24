@@ -175,3 +175,40 @@ test "cli wb: --from ast roundtrip and --sanitize XSS filtering" {
   assert_true(sanitized_from_ast.stdout.contains("<section id=\"top\">"))
   assert_true(sanitized_from_ast.stdout.contains("<span>click</span>"))
 }
+
+///|
+test "cli wb: --frontmatter with -t toc, -t plain, and -t chunks" {
+  let (_store, reader, writer) = make_mem_fs([
+    (
+      "post.dj", "---\ntitle: \"Hello RAG\"\n---\n{#s1}\n# Intro\n\nBody *text*.\n\n## Sub\n\nMore.\n",
+    ),
+  ])
+  let toc_res = run_cli(
+    ["--frontmatter", "-t", "toc", "post.dj"][:],
+    read_file=reader,
+    write_file=writer,
+  )
+  assert_eq(toc_res.status, 0)
+  assert_true(toc_res.stdout.contains("<nav class=\"toc\">"))
+  assert_true(toc_res.stdout.contains("<a href=\"#s1\">Intro</a>"))
+
+  let chunks_res = run_cli(
+    ["--frontmatter", "-t", "chunks", "--compact", "post.dj"][:],
+    read_file=reader,
+    write_file=writer,
+  )
+  assert_eq(chunks_res.status, 0)
+  assert_true(chunks_res.stdout.contains("\"title\":\"Hello RAG\""))
+  assert_true(
+    chunks_res.stdout.contains("\"heading_path\":[\"Intro\",\"Sub\"]"),
+  )
+
+  let plain_res = run_cli(
+    ["--frontmatter", "-t", "plain", "post.dj"][:],
+    read_file=reader,
+    write_file=writer,
+  )
+  assert_eq(plain_res.status, 0)
+  assert_true(!plain_res.stdout.contains("title:"))
+  assert_true(plain_res.stdout.contains("Body text."))
+}
