@@ -12,6 +12,8 @@ pub fn escape_html(String) -> String
 
 pub fn render_html(@ast.Doc, options? : HTMLRenderOptions) -> String
 
+pub fn render_toc_html(Array[@ast.TocEntry], nav_class? : String, ordered? : Bool) -> String
+
 // Errors
 
 // Types and methods
