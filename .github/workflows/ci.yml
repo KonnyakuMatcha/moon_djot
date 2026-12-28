@@ -12,8 +12,8 @@ permissions:
   contents: read
 
 env:
-  # Pin compiler release so formatting and .mbti checks stay deterministic.
-  MOONBIT_VERSION: "1.0.0-rc2+ca74ebe6d"
+  # Pin compiler release (>= 1.0.0-rc3) so formatting and .mbti checks stay deterministic.
+  MOONBIT_VERSION: "1.0.0-rc3+59b6157b9"
 
 jobs:
   quality:
@@ -61,6 +61,12 @@ jobs:
         shell: bash
         run: moon check --target all --deny-warn
 
+      - name: Build (CLI & Web Playground release artifacts)
+        shell: bash
+        run: |
+          moon build cmd/main --target wasm-gc --release
+          bash playground/build.sh
+
       - name: Format & Interface Check
         if: matrix.os == 'ubuntu-latest'
         shell: bash
@@ -91,11 +97,14 @@ jobs:
           moon run cmd/main --target wasm-gc --deny-warn -- --demo
           moon run cmd/main --target wasm-gc --deny-warn -- examples/overview.dj -o ci_overview.html
           grep -q '<section id="overview">' ci_overview.html
+          moon run cmd/main --target wasm-gc --deny-warn -- --frontmatter -t toc examples/handbook.dj | grep -q '<nav class="toc">'
+          moon run cmd/main --target wasm-gc --deny-warn -- --frontmatter -t chunks examples/handbook.dj | grep -q '"heading_path"'
           moon run cmd/main --target wasm-gc --deny-warn -- -t ast --compact examples/overview.dj -o ci_overview.ast.json
           moon run cmd/main --target wasm-gc --deny-warn -- -f ast -t html --sanitize ci_overview.ast.json -o ci_safe.html
           grep -q '<section id="overview">' ci_safe.html
-          moon run cmd/main --target wasm-gc --deny-warn -- --lint examples/overview.dj
-          moon run cmd/main --target js --deny-warn -- --lint examples/overview.dj
+          moon run cmd/main --target wasm-gc --deny-warn -- --check -w 72 examples/overview.dj
+          moon run cmd/main --target wasm-gc --deny-warn -- --lint examples/overview.dj examples/handbook.dj
+          moon run cmd/main --target js --deny-warn -- --lint examples/overview.dj examples/handbook.dj
           if moon run cmd/main --target wasm-gc --deny-warn -- --lint -e "{.orphan} bad" >/dev/null 2>&1; then
             echo "Expected non-zero exit status on lint warning"
             exit 1
@@ -109,7 +118,6 @@ jobs:
           moon run examples/lint_format --target js --deny-warn
           moon run examples/pandoc_bridge --target js --deny-warn
           moon run examples/rag_kb --target js --deny-warn
-          bash playground/build.sh
 
       - name: Package Check
         if: matrix.os == 'ubuntu-latest'

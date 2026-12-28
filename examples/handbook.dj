@@ -1,0 +1,20 @@
+---
+title: MoonBit 静态站点与知识库接入示例
+author: KonnyakuMatcha
+tags: [moonbit, djot, rag]
+---
+
+{#handbook}
+# 接入指南
+
+本文档演示含 YAML Frontmatter 元数据的 Djot 源文件，可直接用于测试 `--frontmatter`、目录生成与 RAG 章节切片。
+
+## 目录与章节切片
+
+`extract_chunks` 会沿标题树记录完整的父级路径面包屑，便于知识库检索定位具体小节。
+
+## 资源与引用盘点
+
+查看 [Djot 规范][spec] 或架构示意图 ![管线示意](https://djot.net/logo.svg)。
+
+[spec]: https://djot.net

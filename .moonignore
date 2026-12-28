@@ -1,0 +1,12 @@
+.DS_Store
+_build/
+target/
+.mooncakes/
+.moonagent/
+.github/
+
+# Exclude workspace-only CLI, examples, and GitHub Pages playground from library tarball
+moon.work
+cmd/
+examples/
+playground/
