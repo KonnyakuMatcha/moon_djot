@@ -3,8 +3,8 @@
 /// Shares the active renderer state (tight-list mode, reference table,
 /// footnote numbering, and warning sink) so nested calls preserve endnotes
 /// and link resolution.
-pub struct HTMLRenderContext {
-  priv state : RenderState
+struct HTMLRenderContext {
+  state : RenderState
 }
 
 ///|

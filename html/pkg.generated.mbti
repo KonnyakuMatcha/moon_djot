@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "KonnyakuMatcha/moon_djot/html"
 
 import {
@@ -27,9 +27,7 @@ pub(all) struct HTMLOverrides {
 pub fn HTMLOverrides::new(doc? : (@ast.Doc, HTMLRenderContext) -> String?, block? : (@ast.Block, HTMLRenderContext) -> String?, inline? : (@ast.Inline, HTMLRenderContext) -> String?, block_tags? : Map[String, (@ast.Block, HTMLRenderContext) -> String], inline_tags? : Map[String, (@ast.Inline, HTMLRenderContext) -> String]) -> Self
 pub fn HTMLOverrides::none() -> Self
 
-pub struct HTMLRenderContext {
-  // private fields
-}
+type HTMLRenderContext
 pub fn HTMLRenderContext::emit_warning(Self, @ast.Warning) -> Unit
 pub fn HTMLRenderContext::escape(Self, String) -> String
 pub fn HTMLRenderContext::escape_attribute(Self, String) -> String
