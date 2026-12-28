@@ -331,7 +331,7 @@ fn run_cli(
         return { stdout: usage_text() + "\n", diagnostics: [], status: 0, }
       "-v" | "--version" =>
         return {
-          stdout: "moon_djot 0.4.0 (djot.js \{@moon_djot.version()} spec)\n",
+          stdout: "moon_djot 0.4.1 (djot.js \{@moon_djot.version()} spec)\n",
           diagnostics: [],
           status: 0,
         }

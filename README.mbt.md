@@ -1,7 +1,7 @@
 # moon_djot
 
 [![CI](https://github.com/KonnyakuMatcha/moon_djot/actions/workflows/ci.yml/badge.svg)](https://github.com/KonnyakuMatcha/moon_djot/actions/workflows/ci.yml)
-[![Mooncakes](https://img.shields.io/badge/mooncakes-v0.4.0-blue)](https://mooncakes.io/docs/KonnyakuMatcha/moon_djot)
+[![Mooncakes](https://img.shields.io/badge/mooncakes-v0.4.1-blue)](https://mooncakes.io/docs/KonnyakuMatcha/moon_djot)
 [![Playground](https://img.shields.io/badge/playground-live-orange)](https://konnyakumatcha.github.io/moon_djot/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
@@ -11,10 +11,10 @@
 
 ## 安装
 
-验证工具链：`moonc v1.0.0-rc2+ca74ebe6d`（`moon 0.1.20261207`）。
+验证工具链：`moonc v1.0.0-rc3+59b6157b9`（`moon 0.1.20261218`）。
 
 ```sh
-moon add KonnyakuMatcha/moon_djot@0.4.0
+moon add KonnyakuMatcha/moon_djot@0.4.1
 ```
 
 在 `moon.pkg` 中按需导入：
@@ -92,13 +92,13 @@ test "sanitize untrusted input and override node html" {
 仓库通过 `moon.work` 提供独立的命令行模块 `cmd/main`，支持 `--from djot|ast|pandoc` 与 `--to html|astpretty|ast|events|djot|pandoc|toc|plain|chunks`：
 
 ```sh
-moon run cmd/main -- examples/overview.dj -o overview.html       # 转换单个文件
-moon run cmd/main -- --frontmatter -t toc post.dj                # 剥离头部元数据并输出嵌套 <nav> 目录 HTML
-moon run cmd/main -- --frontmatter -t chunks post.dj             # 按章节树导出带路径面包屑的 RAG JSON 切片
-moon run cmd/main -- --sanitize input.dj -o safe.html            # 清洗不可信 HTML/属性/协议后输出
-moon run cmd/main -- --out-dir dist -t html docs/a.dj docs/b.dj  # 批量转换到目标目录
-moon run cmd/main -- --check -w 72 examples/overview.dj          # 检查是否已按规范折行（CI 非零退出）
-moon run cmd/main -- --lint examples/overview.dj                 # 检查未挂载属性与未定义引用断链
+moon run cmd/main -- examples/overview.dj -o overview.html                    # 转换单个文件
+moon run cmd/main -- --frontmatter -t toc examples/handbook.dj                # 剥离头部元数据并输出嵌套 <nav> 目录 HTML
+moon run cmd/main -- --frontmatter -t chunks examples/handbook.dj             # 按章节树导出带路径面包屑的 RAG JSON 切片
+moon run cmd/main -- --sanitize examples/overview.dj -o safe.html             # 清洗不可信 HTML/属性/协议后输出
+moon run cmd/main -- --out-dir dist -t html examples/overview.dj examples/handbook.dj
+moon run cmd/main -- --check -w 72 examples/overview.dj                       # 检查是否已按规范折行（CI 非零退出）
+moon run cmd/main -- --lint examples/overview.dj examples/handbook.dj         # 检查未挂载属性与未定义引用断链
 ```
 
 ## 同一输入的输出对照

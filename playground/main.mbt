@@ -103,7 +103,7 @@ extern "js" fn install_browser_api(
 ///|
 #cfg(target="js")
 fn main {
-  install_browser_api(render_playground_json, "0.4.0")
+  install_browser_api(render_playground_json, "0.4.1")
 }
 
 ///|

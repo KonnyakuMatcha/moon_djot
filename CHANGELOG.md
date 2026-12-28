@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.4.1] - 2026-12-28
+
+- 工具链与接口：升级至 `moonc v1.0.0-rc3+59b6157b9`，将 `HTMLRenderContext` 调整为抽象公开结构以消除新增的 `pub_struct_all_private` 编译告警，并刷新全部 `.mbti` 接口文件头。
+- 打包与示例：新增 `.moonignore` 排除工作区 CLI、示例与在线工作台文件以精简 `mooncakes.io` 发布包；新增 `examples/handbook.dj` 并规范化 `examples/overview.dj`，使 README 中所有命令行示例可直接复现。
+
 ## [0.4.0] - 2026-12-24
 
 - `ast` & 根包: 新增 `Frontmatter`、`extract_frontmatter`、`shift_doc_positions` 与 `parse_with_frontmatter`，支持剥离 YAML（`---`）与 TOML（`+++`）文档头元数据（含行内/多行列表），并自动回填正文 AST 与告警在原始文件中的真实行号和码元偏移。
